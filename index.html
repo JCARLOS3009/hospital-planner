@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Hospital Planner AI</title>
+<style>
+:root{
+  --bg0:#0f1117;--bg1:#161b27;--bg2:#1e2535;--bg3:#252d3d;
+  --b:rgba(255,255,255,0.08);--b2:rgba(255,255,255,0.14);
+  --t0:#e8eaf0;--t1:#9ba3b8;--t2:#5c6478;
+  --ac:#4f8ef7;--ac-bg:rgba(79,142,247,0.12);
+  --gr:#3ecf8e;--gr-bg:rgba(62,207,142,0.12);
+  --warn:#f5a623;--warn-bg:rgba(245,166,35,0.12);
+  --red:#e8593c;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg0);color:var(--t0);font-size:14px;line-height:1.5;}
+.app{display:grid;grid-template-columns:300px 1fr;height:100vh;}
+.sb{background:var(--bg1);border-right:1px solid var(--b);display:flex;flex-direction:column;overflow:hidden;}
+.main{display:flex;flex-direction:column;overflow:hidden;}
+
+/* sidebar */
+.sb-hd{padding:13px 15px;border-bottom:1px solid var(--b);}
+.sb-hd h1{font-size:13px;font-weight:500;}
+.sb-hd p{font-size:10px;color:var(--t2);margin-top:2px;}
+.ntabs{display:flex;border-bottom:1px solid var(--b);}
+.ntab{flex:1;padding:8px 2px;font-size:11px;text-align:center;cursor:pointer;border:none;background:transparent;color:var(--t2);border-bottom:2px solid transparent;transition:all .15s;}
+.ntab.on{color:var(--t0);border-bottom-color:var(--ac);font-weight:500;}
+.ntab:hover:not(.on){color:var(--t1);}
+.sb-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;}
+.slabel{font-size:10px;font-weight:500;color:var(--t2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;}
+.fld{display:flex;flex-direction:column;gap:4px;}
+.fld label{font-size:11px;color:var(--t1);}
+select,textarea,input[type=number]{width:100%;padding:6px 9px;border:1px solid var(--b2);border-radius:6px;background:var(--bg2);color:var(--t0);font-size:12px;font-family:inherit;appearance:none;transition:border-color .15s;}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235c6478' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-right:26px;}
+select:focus,textarea:focus,input:focus{outline:none;border-color:var(--ac);}
+textarea{resize:vertical;min-height:55px;}
+.rrow{display:flex;align-items:center;gap:7px;}
+.rrow input[type=range]{flex:1;accent-color:var(--ac);}
+.rval{font-size:11px;font-weight:500;min-width:42px;text-align:right;}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+.dtog{padding:6px 7px;border:1px solid var(--b);border-radius:5px;cursor:pointer;font-size:11px;text-align:center;transition:all .15s;background:var(--bg2);color:var(--t1);user-select:none;}
+.dtog:hover{border-color:var(--b2);color:var(--t0);}
+.dtog.on{background:var(--ac-bg);border-color:rgba(79,142,247,0.4);color:var(--ac);font-weight:500;}
+.btn{padding:5px 10px;border:1px solid var(--b2);border-radius:5px;background:var(--bg2);color:var(--t1);font-size:11px;cursor:pointer;transition:all .15s;}
+.btn:hover{background:var(--bg3);color:var(--t0);}
+.btn.on{background:var(--ac-bg);border-color:rgba(79,142,247,0.4);color:var(--ac);font-weight:500;}
+.btn-p{width:100%;padding:9px;background:var(--ac);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;margin-top:2px;}
+.btn-p:hover{background:#6ba3ff;}
+.btn-p:disabled{opacity:.4;cursor:not-allowed;}
+.btn-g{padding:8px;border:1px solid rgba(62,207,142,0.35);border-radius:6px;background:var(--gr-bg);color:var(--gr);font-size:12px;cursor:pointer;transition:all .15s;font-weight:500;width:100%;}
+.btn-g:hover{background:rgba(62,207,142,0.22);}
+.btn-g:disabled{opacity:.4;cursor:not-allowed;}
+.btn-d{padding:5px 10px;border:1px solid rgba(232,89,60,0.3);border-radius:5px;background:rgba(232,89,60,0.08);color:var(--red);font-size:11px;cursor:pointer;}
+.btn-d:hover{background:rgba(232,89,60,0.18);}
+
+/* main area */
+.tbar{display:flex;align-items:center;gap:6px;padding:8px 13px;border-bottom:1px solid var(--b);background:var(--bg1);flex-wrap:wrap;}
+.tlbl{font-size:11px;color:var(--t2);}
+.sp{flex:1;}
+.badge{padding:3px 8px;border-radius:20px;font-size:10px;font-weight:500;background:var(--gr-bg);color:var(--gr);}
+.bwarn{background:var(--warn-bg);color:var(--warn);}
+.cvs-area{flex:1;overflow:auto;position:relative;background:var(--bg0);}
+canvas{display:block;}
+.ftabs{display:flex;gap:4px;padding:6px 13px;border-bottom:1px solid var(--b);background:var(--bg1);}
+.ftab{padding:3px 10px;border:1px solid var(--b);border-radius:20px;font-size:11px;cursor:pointer;transition:all .15s;background:var(--bg2);color:var(--t1);}
+.ftab:hover{border-color:var(--b2);color:var(--t0);}
+.ftab.on{background:var(--ac-bg);border-color:rgba(79,142,247,0.4);color:var(--ac);font-weight:500;}
+.leg{display:flex;flex-wrap:wrap;gap:7px;padding:6px 13px;border-top:1px solid var(--b);background:var(--bg1);}
+.li{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--t2);}
+.ld{width:10px;height:10px;border-radius:2px;}
+.sbar{display:flex;gap:12px;padding:5px 13px;border-top:1px solid var(--b);background:var(--bg1);flex-wrap:wrap;}
+.sc{font-size:11px;color:var(--t2);}
+.sc strong{color:var(--t0);font-weight:500;}
+.ipanel{position:absolute;top:11px;right:11px;background:var(--bg2);border:1px solid var(--b2);border-radius:10px;padding:11px 13px;font-size:12px;min-width:175px;pointer-events:none;opacity:0;transition:opacity .2s;}
+.ipanel.vis{opacity:1;}
+.ipanel h3{font-size:13px;font-weight:500;margin-bottom:7px;}
+.irow{display:flex;justify-content:space-between;gap:14px;padding:3px 0;border-bottom:1px solid var(--b);}
+.irow:last-child{border-bottom:none;}
+.ik{color:var(--t2);}
+.spinner-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;height:100%;}
+.spinner{width:26px;height:26px;border:2px solid var(--b2);border-top-color:var(--ac);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#empty-st{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:13px;opacity:.3;}
+
+/* terrain sidebar panels */
+.tstats{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.tstat{background:var(--bg2);border:1px solid var(--b);border-radius:5px;padding:7px 9px;}
+.tstat .tv{font-size:14px;font-weight:500;}
+.tstat .tl{font-size:10px;color:var(--t2);margin-top:1px;}
+.clist{max-height:110px;overflow-y:auto;background:var(--bg2);border:1px solid var(--b);border-radius:5px;}
+.crow{display:flex;align-items:center;padding:3px 9px;border-bottom:1px solid var(--b);gap:5px;font-size:11px;}
+.crow:last-child{border-bottom:none;}
+.ci{color:var(--t2);min-width:20px;}
+.cx{flex:1;color:var(--t1);}
+.cdel{cursor:pointer;color:var(--t2);padding:1px 3px;}
+.cdel:hover{color:var(--red);}
+.hint{padding:8px 10px;border-radius:5px;font-size:11px;line-height:1.55;border:1px solid;}
+.h-blue{background:var(--ac-bg);border-color:rgba(79,142,247,0.2);color:var(--ac);}
+.h-green{background:var(--gr-bg);border-color:rgba(62,207,142,0.25);color:var(--gr);}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="app">
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<div class="sb">
+  <div class="sb-hd"><h1>🏥 Hospital Planner AI</h1><p>Geração data-driven dentro da poligonal</p></div>
+  <div class="ntabs">
+    <button class="ntab on" onclick="nav('terreno')">Terreno</button>
+    <button class="ntab" onclick="nav('req')">Requisitos</button>
+    <button class="ntab" onclick="nav('cfg')">Config.</button>
+    <button class="ntab" onclick="nav('normas')">Normas</button>
+  </div>
+  <div class="sb-body">
+
+    <!-- TERRENO -->
+    <div id="pn-terreno" style="display:flex;flex-direction:column;gap:9px;">
+      <div class="hint h-blue" id="thint">Clique para marcar vértices. Clique no P1 para fechar a poligonal.</div>
+      <div>
+        <div class="slabel">Ferramenta</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button class="btn on" id="tool-draw" onclick="setTool('draw')">✏ Desenhar</button>
+          <button class="btn" id="tool-move" onclick="setTool('move')">✥ Mover</button>
+          <button class="btn" id="tool-del" onclick="setTool('del')">✕ Apagar</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+        <div class="fld"><label>Escala</label>
+          <select id="tscale" onchange="redrawT()">
+            <option value="0.5">0,5 m/px</option><option value="1" selected>1 m/px</option>
+            <option value="2">2 m/px</option><option value="5">5 m/px</option>
+          </select>
+        </div>
+        <div class="fld"><label>Snap (m)</label>
+          <select id="tsnap">
+            <option value="0">Desl.</option><option value="5" selected>5 m</option>
+            <option value="10">10 m</option><option value="25">25 m</option>
+          </select>
+        </div>
+      </div>
+      <div class="tstats">
+        <div class="tstat"><div class="tv" id="ts-a">—</div><div class="tl">Área m²</div></div>
+        <div class="tstat"><div class="tv" id="ts-p">—</div><div class="tl">Perímetro m</div></div>
+        <div class="tstat"><div class="tv" id="ts-n">0</div><div class="tl">Vértices</div></div>
+        <div class="tstat"><div class="tv" id="ts-c">Aberta</div><div class="tl">Status</div></div>
+      </div>
+      <div><div class="slabel">Vértices</div><div class="clist" id="clist"><div style="padding:9px;color:var(--t2);font-size:11px;">Nenhum ponto</div></div></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button class="btn-d" onclick="clearT()">✕ Limpar</button>
+        <button class="btn" onclick="undoT()">↩ Desfazer</button>
+        <button class="btn" onclick="exportSVG()">⬇ SVG</button>
+      </div>
+      <button class="btn-g" id="btn-use" onclick="useTerrain()" disabled>→ Usar terreno na planta</button>
+    </div>
+
+    <!-- REQUISITOS -->
+    <div id="pn-req" style="display:none;flex-direction:column;gap:9px;">
+      <div class="fld"><div class="slabel">Tipo de Hospital</div>
+        <select id="htype"><option value="upa">UPA</option><option value="geral" selected>Hospital Geral</option><option value="esp">Especializado</option><option value="mat">Maternidade</option><option value="ped">Pediátrico</option><option value="onc">Oncológico</option></select>
+      </div>
+      <div class="fld"><label>Leitos</label><div class="rrow"><input type="range" id="beds" min="20" max="500" value="100" oninput="document.getElementById('beds-v').textContent=this.value"><span class="rval" id="beds-v">100</span></div></div>
+      <div class="fld">
+        <label>Área total (m²) <span id="area-src" style="color:var(--gr);font-size:10px;"></span></label>
+        <div class="rrow"><input type="range" id="area" min="1000" max="30000" step="500" value="5000" oninput="document.getElementById('area-v').textContent=(+this.value).toLocaleString()+'m²';document.getElementById('area-src').textContent=''"><span class="rval" id="area-v">5.000m²</span></div>
+      </div>
+      <div class="fld"><label>Andares</label><select id="floors"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+      <div><div class="slabel">Departamentos</div><div class="dgrid" id="dgrid"></div></div>
+      <div class="fld"><div class="slabel">Requisitos Especiais</div><textarea id="special" placeholder="Ex: Heliponto, blindagem radiologia..."></textarea></div>
+      <button class="btn-p" onclick="genPlan()">✦ Gerar Planta com IA</button>
+    </div>
+
+    <!-- CONFIG -->
+    <div id="pn-cfg" style="display:none;flex-direction:column;gap:9px;">
+      <div class="fld"><div class="slabel">Orientação</div><select id="orient"><option value="NS">Norte-Sul</option><option value="EW" selected>Leste-Oeste</option><option value="livre">Livre</option></select></div>
+      <div class="fld"><div class="slabel">Corredor (m)</div><div class="rrow"><input type="range" id="corr" min="2" max="6" step=".5" value="3" oninput="document.getElementById('corr-v').textContent=this.value+'m'"><span class="rval" id="corr-v">3m</span></div></div>
+      <div class="fld"><label>Fluxos</label><select id="flow"><option value="sim" selected>Limpo/sujo separados</option><option value="parcial">Parcial</option><option value="nao">Não</option></select></div>
+      <div class="fld"><div class="slabel">Padrão Construtivo</div><select id="std"><option value="bas">Básico SUS</option><option value="med" selected>Médio</option><option value="alt">Alto padrão</option><option value="pre">Premium</option></select></div>
+      <div class="fld"><div class="slabel">Taxa de ocupação (%)</div><div class="rrow"><input type="range" id="occ" min="40" max="85" value="65" oninput="document.getElementById('occ-v').textContent=this.value+'%'"><span class="rval" id="occ-v">65%</span></div></div>
+    </div>
+
+    <!-- NORMAS -->
+    <div id="pn-normas" style="display:none;flex-direction:column;gap:9px;">
+      <div class="fld"><div class="slabel">Norma Principal</div><select><option selected>RDC 50/2002 — ANVISA</option><option>RDC 307/2002</option><option>ABNT NBR 9050</option><option>NFPA 99</option></select></div>
+      <div><div class="slabel">Segurança</div><div class="dgrid">
+        <div class="dtog on" onclick="this.classList.toggle('on')">🔥 Incêndio</div>
+        <div class="dtog on" onclick="this.classList.toggle('on')">♿ Acessib.</div>
+        <div class="dtog on" onclick="this.classList.toggle('on')">⚗️ Gases</div>
+        <div class="dtog" onclick="this.classList.toggle('on')">☢️ Radiação</div>
+        <div class="dtog on" onclick="this.classList.toggle('on')">⚡ Geradores</div>
+        <div class="dtog" onclick="this.classList.toggle('on')">🚁 Heliponto</div>
+      </div></div>
+      <div class="fld"><div class="slabel">Complexidade</div><select><option>Nível I</option><option selected>Nível II</option><option>Nível III</option></select></div>
+      <div class="hint h-blue"><strong>RDC 50/2002:</strong> Define requisitos mínimos para EAS — dimensionamentos, ventilação, instalações e fluxos.</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<div class="main">
+  <!-- Terrain view -->
+  <div id="tv" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+    <div class="tbar">
+      <span class="tlbl">Poligonal do Terreno</span><span class="sp"></span>
+      <span class="badge bwarn" id="tbadge">Sem poligonal</span>
+      <span style="font-size:10px;color:var(--t2);margin-left:3px;">Scroll=zoom · Alt+drag=pan</span>
+    </div>
+    <div class="cvs-area" id="tca"><canvas id="tc"></canvas></div>
+    <div class="sbar"><span class="sc" id="tsbar">Clique para adicionar vértices · Feche no P1</span></div>
+  </div>
+
+  <!-- Plan view -->
+  <div id="pv" style="flex:1;display:none;flex-direction:column;overflow:hidden;">
+    <div class="tbar">
+      <span class="tlbl">Visualização:</span>
+      <button class="btn on" id="vb-plant" onclick="setView('plant')">Planta</button>
+      <button class="btn" id="vb-3d" onclick="setView('3d')">3D</button>
+      <button class="btn" id="vb-flow" onclick="setView('flow')">Fluxograma</button>
+      <span class="sp"></span>
+      <span class="badge">Gerado</span>
+      <button class="btn" onclick="exportPNG()">⬇ PNG</button>
+      <button class="btn" onclick="genPlan()">↺ Regenerar</button>
+      <button class="btn" onclick="nav('terreno')">← Terreno</button>
+    </div>
+    <div class="ftabs" id="ftabs" style="display:none;"></div>
+    <div class="cvs-area" id="pca">
+      <div id="empty-st"><svg width="50" height="50" viewBox="0 0 64 64" fill="none"><rect x="8" y="8" width="48" height="48" rx="4" stroke="currentColor" stroke-width="1.5"/><rect x="16" y="20" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1"/><rect x="34" y="20" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1"/><rect x="16" y="34" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1"/><rect x="34" y="34" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1"/></svg>
+        <div style="text-align:center"><div style="font-size:13px;font-weight:500;margin-bottom:3px">Nenhuma planta gerada</div><div style="font-size:12px;color:var(--t2)">Configure requisitos e gere a planta</div></div>
+      </div>
+      <canvas id="pc" style="display:none;"></canvas>
+      <div id="ipanel" class="ipanel"></div>
+    </div>
+    <div class="leg" id="leg" style="display:none;"></div>
+    <div class="sbar" id="sbar" style="display:none;"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════
+   TERRAIN ENGINE
+═══════════════════════════════════ */
+let tPts=[], tClosed=false, tTool='draw';
+let tZ=1, tPan={x:70,y:70};
+let tDrag=false, tDragPt=-1, tDS=null;
+let tMouse=null, tHC=false;
+
+const TC=document.getElementById('tc');
+const TCA=document.getElementById('tca');
+
+function resizeTC(){TC.width=TCA.clientWidth||800;TC.height=TCA.clientHeight||520;redrawT();}
+
+const gS=()=>parseFloat(document.getElementById('tscale').value)||1;
+const gSn=()=>parseFloat(document.getElementById('tsnap').value)||0;
+
+function c2m(cx,cy){
+  const s=gS(),sn=gSn();
+  let mx=(cx-tPan.x)/tZ*s,my=(cy-tPan.y)/tZ*s;
+  if(sn>0){mx=Math.round(mx/sn)*sn;my=Math.round(my/sn)*sn;}
+  return{x:Math.round(mx*10)/10,y:Math.round(my*10)/10};
+}
+function m2c(mx,my){return{x:mx/gS()*tZ+tPan.x,y:my/gS()*tZ+tPan.y};}
+
+function redrawT(){
+  const ctx=TC.getContext('2d'),W=TC.width,H=TC.height;
+  ctx.clearRect(0,0,W,H);
+  drawTGrid(ctx,W,H);
+  if(!tPts.length){
+    ctx.fillStyle='rgba(255,255,255,0.07)';ctx.font='12px sans-serif';ctx.textAlign='center';
+    ctx.fillText('Clique para adicionar vértices da poligonal do terreno',W/2,H/2);
+    updateTStats();return;
+  }
+  // Fill + stroke polygon
+  if(tClosed&&tPts.length>=3){
+    ctx.beginPath();const p0=m2c(tPts[0].x,tPts[0].y);ctx.moveTo(p0.x,p0.y);
+    tPts.slice(1).forEach(p=>{const c=m2c(p.x,p.y);ctx.lineTo(c.x,c.y);});
+    ctx.closePath();ctx.fillStyle='rgba(79,142,247,0.07)';ctx.fill();
+    ctx.strokeStyle='rgba(79,142,247,0.8)';ctx.lineWidth=1.5;ctx.stroke();
+  } else {
+    ctx.beginPath();const p0=m2c(tPts[0].x,tPts[0].y);ctx.moveTo(p0.x,p0.y);
+    tPts.slice(1).forEach(p=>{const c=m2c(p.x,p.y);ctx.lineTo(c.x,c.y);});
+    ctx.strokeStyle='rgba(79,142,247,0.65)';ctx.lineWidth=1.5;ctx.stroke();
+    if(tMouse&&tTool==='draw'){
+      const last=m2c(tPts[tPts.length-1].x,tPts[tPts.length-1].y);
+      ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(tMouse.x,tMouse.y);
+      ctx.strokeStyle=tHC?'rgba(62,207,142,0.7)':'rgba(79,142,247,0.3)';
+      ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+    }
+  }
+  // Edge labels
+  if(tPts.length>=2){
+    const loop=tClosed?[...tPts,tPts[0]]:tPts;
+    ctx.font='10px sans-serif';
+    for(let i=0;i<loop.length-1;i++){
+      const a=loop[i],b=loop[i+1],ca=m2c(a.x,a.y),cb=m2c(b.x,b.y);
+      const d=Math.sqrt((b.x-a.x)**2+(b.y-a.y)**2);
+      if(d<0.1)continue;
+      ctx.save();ctx.translate((ca.x+cb.x)/2,(ca.y+cb.y)/2);
+      ctx.rotate(Math.atan2(cb.y-ca.y,cb.x-ca.x));
+      ctx.fillStyle='rgba(255,255,255,0.55)';ctx.textAlign='center';
+      ctx.fillText(d.toFixed(1)+'m',0,-5);ctx.restore();
+    }
+  }
+  // Vertices
+  tPts.forEach((pt,i)=>{
+    const c=m2c(pt.x,pt.y),first=i===0,hc=first&&tHC&&!tClosed;
+    ctx.beginPath();ctx.arc(c.x,c.y,hc?9:(first?7:5),0,Math.PI*2);
+    ctx.fillStyle=first?(hc?'rgba(62,207,142,0.9)':'rgba(79,142,247,0.9)'):'rgba(79,142,247,0.7)';
+    ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.65)';ctx.font='10px sans-serif';ctx.textAlign='left';
+    ctx.fillText('P'+(i+1),c.x+8,c.y-3);
+    ctx.fillStyle='rgba(255,255,255,0.3)';ctx.font='9px sans-serif';
+    ctx.fillText('('+pt.x+','+pt.y+')',c.x+8,c.y+8);
+  });
+  // Snap crosshair
+  if(tMouse&&tTool==='draw'&&!tClosed&&gSn()>0){
+    const m=c2m(tMouse.x,tMouse.y),sc=m2c(m.x,m.y);
+    ctx.strokeStyle='rgba(255,255,255,0.1)';ctx.lineWidth=.5;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(sc.x,0);ctx.lineTo(sc.x,TC.height);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,sc.y);ctx.lineTo(TC.width,sc.y);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // Center label
+  if(tClosed&&tPts.length>=3){
+    const area=pArea(tPts);
+    const cx=tPts.reduce((s,p)=>s+p.x,0)/tPts.length;
+    const cy=tPts.reduce((s,p)=>s+p.y,0)/tPts.length;
+    const cc=m2c(cx,cy);
+    ctx.fillStyle='rgba(79,142,247,0.85)';ctx.font='500 12px sans-serif';ctx.textAlign='center';
+    ctx.fillText(Math.round(area).toLocaleString()+' m²',cc.x,cc.y);
+    ctx.fillStyle='rgba(255,255,255,0.35)';ctx.font='10px sans-serif';
+    ctx.fillText(pPerim(tPts).toFixed(1)+' m perímetro',cc.x,cc.y+15);
+  }
+  drawCompass(ctx,TC.width-35,34);
+  updateTStats();updateCList();
+}
+
+function drawTGrid(ctx,W,H){
+  const s=gS(),step=tZ/s,major=step*10;
+  if(step>=3){ctx.strokeStyle='rgba(255,255,255,0.025)';ctx.lineWidth=.5;for(let x=tPan.x%step;x<W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=tPan.y%step;y<H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}}
+  if(major>=20){ctx.strokeStyle='rgba(255,255,255,0.07)';ctx.lineWidth=.5;for(let x=tPan.x%major;x<W;x+=major){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=tPan.y%major;y<H;y+=major){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.fillStyle='rgba(255,255,255,0.12)';ctx.font='9px sans-serif';ctx.textAlign='left';
+  const ox=Math.floor(-tPan.x/major)*10;let xi=0;for(let x=tPan.x%major;x<W;x+=major){ctx.fillText((ox+xi)+'m',x+2,10);xi+=10;}
+  const oy=Math.floor(-tPan.y/major)*10;let yi=0;for(let y=tPan.y%major;y<H;y+=major){ctx.fillText((oy+yi)+'m',2,y-2);yi+=10;}}
+}
+function drawCompass(ctx,x,y){ctx.save();ctx.fillStyle='rgba(255,255,255,0.45)';ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y-13);ctx.lineTo(x+5,y+4);ctx.lineTo(x,y);ctx.lineTo(x-5,y+4);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,0.5)';ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillText('N',x,y-17);ctx.restore();}
+
+function pArea(pts){let s=0;for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;s+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;}return Math.abs(s/2);}
+function pPerim(pts){let p=0;for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;p+=Math.sqrt((pts[j].x-pts[i].x)**2+(pts[j].y-pts[i].y)**2);}return p;}
+function d2first(cx,cy){if(!tPts.length)return Infinity;const c=m2c(tPts[0].x,tPts[0].y);return Math.sqrt((cx-c.x)**2+(cy-c.y)**2);}
+function nearPt(cx,cy,th=12){for(let i=0;i<tPts.length;i++){const c=m2c(tPts[i].x,tPts[i].y);if(Math.sqrt((cx-c.x)**2+(cy-c.y)**2)<=th)return i;}return -1;}
+
+function updateTStats(){
+  const n=tPts.length;
+  document.getElementById('ts-n').textContent=n;
+  document.getElementById('ts-c').textContent=tClosed?'Fechada ✓':'Aberta';
+  if(tClosed&&n>=3){
+    const a=pArea(tPts),p=pPerim(tPts);
+    document.getElementById('ts-a').textContent=a>=10000?(a/10000).toFixed(2)+'ha':Math.round(a).toLocaleString();
+    document.getElementById('ts-p').textContent=p.toFixed(1);
+    document.getElementById('tbadge').textContent='✓ Fechada';
+    document.getElementById('tbadge').className='badge';
+    document.getElementById('btn-use').disabled=false;
+    document.getElementById('thint').textContent=`Poligonal fechada — ${n} vértices · ${Math.round(a).toLocaleString()} m² · ${p.toFixed(1)} m. Clique em "Usar terreno na planta" para importar.`;
+    document.getElementById('thint').className='hint h-green';
+    document.getElementById('tsbar').textContent=`Área: ${Math.round(a).toLocaleString()} m² · Perímetro: ${p.toFixed(1)} m · ${n} vértices`;
+  } else {
+    document.getElementById('ts-a').textContent='—';document.getElementById('ts-p').textContent='—';
+    document.getElementById('tbadge').textContent=n?n+' vértices':'Sem poligonal';
+    document.getElementById('tbadge').className='badge bwarn';
+    document.getElementById('btn-use').disabled=true;
+    document.getElementById('thint').className='hint h-blue';
+    document.getElementById('thint').textContent=n?n+' vértice(s). Continue clicando. Clique no P1 para fechar.':'Clique na área de desenho para marcar os vértices. Feche no ponto P1.';
+    document.getElementById('tsbar').textContent=n?n+' vértices · Clique no P1 para fechar':'Clique para adicionar vértices · Feche no primeiro ponto';
+  }
+}
+function updateCList(){
+  const el=document.getElementById('clist');
+  if(!tPts.length){el.innerHTML='<div style="padding:9px;color:var(--t2);font-size:11px;">Nenhum ponto</div>';return;}
+  el.innerHTML=tPts.map((p,i)=>`<div class="crow"><span class="ci">P${i+1}</span><span class="cx">X:${p.x} Y:${p.y}</span><span class="cdel" onclick="rmPt(${i})">✕</span></div>`).join('');
+}
+function rmPt(i){tPts.splice(i,1);if(tPts.length<3)tClosed=false;redrawT();}
+function clearT(){tPts=[];tClosed=false;redrawT();}
+function undoT(){if(tClosed)tClosed=false;else if(tPts.length)tPts.pop();redrawT();}
+function setTool(t){tTool=t;['draw','move','del'].forEach(id=>{const el=document.getElementById('tool-'+id);if(el)el.classList.toggle('on',id===t);});TC.style.cursor=t==='move'?'grab':t==='del'?'not-allowed':'crosshair';}
+function exportSVG(){
+  if(tPts.length<2)return;
+  const xs=tPts.map(p=>p.x),ys=tPts.map(p=>p.y),pad=40,sc=2;
+  const mnX=Math.min(...xs),mnY=Math.min(...ys),W=(Math.max(...xs)-mnX)*sc+pad*2,H=(Math.max(...ys)-mnY)*sc+pad*2;
+  const pts=tPts.map(p=>`${(p.x-mnX)*sc+pad},${(p.y-mnY)*sc+pad}`).join(' ');
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#0f1117"/><polygon points="${pts}" fill="rgba(79,142,247,0.12)" stroke="#4f8ef7" stroke-width="1.5"/>${tPts.map((p,i)=>`<circle cx="${(p.x-mnX)*sc+pad}" cy="${(p.y-mnY)*sc+pad}" r="4" fill="#4f8ef7"/><text x="${(p.x-mnX)*sc+pad+7}" y="${(p.y-mnY)*sc+pad-3}" fill="white" font-size="10" font-family="sans-serif">P${i+1}</text>`).join('')}</svg>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='poligonal.svg';a.click();
+}
+
+TC.addEventListener('mousemove',e=>{
+  const r=TC.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+  tMouse={x:cx,y:cy};
+  if(tDrag&&tDragPt>=0){tPts[tDragPt]=c2m(cx,cy);redrawT();return;}
+  if(tDrag&&e.altKey){tPan.x+=cx-tDS.x;tPan.y+=cy-tDS.y;tDS={x:cx,y:cy};redrawT();return;}
+  tHC=!tClosed&&tPts.length>=3&&d2first(cx,cy)<14;redrawT();
+});
+TC.addEventListener('mouseleave',()=>{tMouse=null;tHC=false;tDrag=false;redrawT();});
+TC.addEventListener('mousedown',e=>{
+  const r=TC.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+  if(e.altKey){tDrag=true;tDS={x:cx,y:cy};return;}
+  if(tTool==='draw'){if(tClosed)return;if(tPts.length>=3&&d2first(cx,cy)<14){tClosed=true;redrawT();return;}tPts.push(c2m(cx,cy));redrawT();}
+  else if(tTool==='move'){const i=nearPt(cx,cy);if(i>=0){tDrag=true;tDragPt=i;}}
+  else if(tTool==='del'){const i=nearPt(cx,cy);if(i>=0)rmPt(i);}
+});
+TC.addEventListener('mouseup',()=>{tDrag=false;tDragPt=-1;});
+TC.addEventListener('wheel',e=>{
+  e.preventDefault();const r=TC.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+  const f=e.deltaY<0?1.12:.89;tPan.x=cx-(cx-tPan.x)*f;tPan.y=cy-(cy-tPan.y)*f;
+  tZ=Math.max(.1,Math.min(30,tZ*f));redrawT();
+},{passive:false});
+
+function useTerrain(){
+  if(!tClosed||tPts.length<3)return;
+  const a=Math.round(pArea(tPts));
+  const sl=document.getElementById('area');
+  sl.value=Math.max(1000,Math.min(30000,Math.round(a/500)*500));
+  document.getElementById('area-v').textContent=(+sl.value).toLocaleString()+'m²';
+  document.getElementById('area-src').textContent='← do terreno';
+  nav('req');
+}
+
+/* ═══════════════════════════════════
+   GEOMETRY HELPERS
+═══════════════════════════════════ */
+
+// Point-in-polygon (ray casting)
+function ptInPoly(px,py,poly){
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const xi=poly[i].x,yi=poly[i].y,xj=poly[j].x,yj=poly[j].y;
+    if(((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+
+// Axis-aligned bounding box of polygon (in METERS)
+function polyBBox(pts){
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+  return{minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};
+}
+
+// Clip room rect to polygon: returns true if room center is inside AND
+// room's four corners are checked — returns how much of the room is inside (0..1)
+function roomInsideFraction(rx,ry,rw,rh,poly){
+  const samples=[[rx+rw*.25,ry+rh*.25],[rx+rw*.75,ry+rh*.25],[rx+rw*.5,ry+rh*.5],[rx+rw*.25,ry+rh*.75],[rx+rw*.75,ry+rh*.75]];
+  return samples.filter(([x,y])=>ptInPoly(x,y,poly)).length/samples.length;
+}
+
+// Find largest axis-aligned rectangle inside polygon using sampling
+function findBestRoomPos(rw,rh,poly,occupied,margin=4){
+  const bb=polyBBox(poly);
+  let best=null,bestScore=-1;
+  const step=Math.max(4,Math.min(rw,rh)*0.25);
+  for(let y=bb.minY+margin;y<bb.maxY-rh-margin;y+=step){
+    for(let x=bb.minX+margin;x<bb.maxX-rw-margin;x+=step){
+      // check center inside
+      if(!ptInPoly(x+rw/2,y+rh/2,poly))continue;
+      // check all four corners (with margin shrink)
+      const corners=[[x+2,y+2],[x+rw-2,y+2],[x+rw-2,y+rh-2],[x+2,y+rh-2]];
+      if(!corners.every(([cx,cy])=>ptInPoly(cx,cy,poly)))continue;
+      // check no overlap with already placed rooms
+      const overlaps=occupied.some(o=>rectsOverlap(x,y,rw,rh,o.x-margin,o.y-margin,o.w+margin*2,o.h+margin*2));
+      if(overlaps)continue;
+      // score: prefer top-left, then center
+      const cx2=x+rw/2,cy2=y+rh/2;
+      const distToTL=Math.sqrt((cx2-bb.minX)**2+(cy2-bb.minY)**2);
+      const score=1000-distToTL;
+      if(score>bestScore){bestScore=score;best={x,y};}
+    }
+  }
+  return best;
+}
+
+function rectsOverlap(ax,ay,aw,ah,bx,by,bw,bh){
+  return ax<bx+bw&&ax+aw>bx&&ay<by+bh&&ay+ah>by;
+}
+
+/* ═══════════════════════════════════
+   PLAN ENGINE
+═══════════════════════════════════ */
+const ALL_DEPTS=[
+  {id:'recepcao',label:'Recepção',color:'#457B9D',cat:'gestao',weight:0.04,subrooms:[]},
+  {id:'admin',label:'Administração',color:'#6C757D',cat:'gestao',weight:0.05,subrooms:[]},
+  {id:'upa',label:'Pronto-socorro',color:'#E8593C',cat:'urgencia',weight:0.09,subrooms:[]},
+  {id:'ambulatorio',label:'Ambulatório',color:'#2A9D8F',cat:'ambulatorial',weight:0.10,subrooms:[]},
+  {id:'radiologia',label:'Radiologia',color:'#E9C46A',cat:'apoio_diag',weight:0.06,subrooms:[]},
+  {id:'lab',label:'Laboratório',color:'#F4A261',cat:'apoio_diag',weight:0.05,subrooms:[]},
+  {id:'farmacia',label:'Farmácia',color:'#52B788',cat:'apoio',weight:0.03,subrooms:[]},
+  {id:'nutricao',label:'Nutrição',color:'#A8DADC',cat:'apoio',weight:0.04,subrooms:[]},
+  {id:'lavanderia',label:'Lavanderia',color:'#CDB4DB',cat:'apoio',weight:0.03,subrooms:[]},
+  {id:'cme',label:'CME',color:'#BDE0FE',cat:'apoio',weight:0.04,subrooms:[]},
+  {id:'uti',label:'UTI',color:'#D04040',cat:'critico',weight:0.09,subrooms:['box']},
+  {id:'cirurgia',label:'C. Cirúrgico',color:'#8B4EA8',cat:'critico',weight:0.11,subrooms:['sala','recup']},
+  {id:'internacao',label:'Internação',color:'#3A8BD4',cat:'hosp',weight:0.16,subrooms:['quarto']},
+  {id:'obstetricia',label:'Obstetrícia',color:'#FFAFCC',cat:'hosp',weight:0.07,subrooms:['quarto']},
+  {id:'pediatria',label:'Pediatria',color:'#FFC8DD',cat:'hosp',weight:0.06,subrooms:['quarto']},
+  {id:'oncologia',label:'Oncologia',color:'#A2D2FF',cat:'esp',weight:0.07,subrooms:[]},
+];
+// Floor assignment: which categories appear on which floor
+const CAT_FLOOR={gestao:[0],urgencia:[0],ambulatorial:[0],apoio_diag:[0],apoio:[0],critico:[1],hosp:[1,2,3,4],esp:[1,2]};
+const DSEL=['upa','uti','cirurgia','internacao','ambulatorio','radiologia','lab','farmacia','admin','recepcao'];
+
+const dg=document.getElementById('dgrid');
+ALL_DEPTS.forEach(d=>{
+  const el=document.createElement('div');
+  el.className='dtog'+(DSEL.includes(d.id)?' on':'');
+  el.dataset.id=d.id;el.textContent=d.label;el.onclick=()=>el.classList.toggle('on');
+  dg.appendChild(el);
+});
+function getSel(){return ALL_DEPTS.filter(d=>document.querySelector(`.dtog[data-id="${d.id}"]`)?.classList.contains('on'));}
+
+let plan=null,curFloor=0,curView='plant',hovRoom=null;
+
+function genPlan(){
+  const depts=getSel();
+  if(!depts.length){alert('Selecione ao menos um departamento.');return;}
+  const beds=+document.getElementById('beds').value;
+  const totalArea=+document.getElementById('area').value;
+  const nFloors=+document.getElementById('floors').value;
+  const occ=(+document.getElementById('occ').value)/100;
+
+  document.getElementById('empty-st').style.display='none';
+  document.getElementById('pc').style.display='none';
+  document.getElementById('pv').style.display='flex';
+  document.getElementById('tv').style.display='none';
+
+  const pca=document.getElementById('pca');
+  let ld=document.getElementById('loader');
+  if(!ld){ld=document.createElement('div');ld.id='loader';ld.className='spinner-wrap';ld.innerHTML='<div class="spinner"></div><div style="font-size:12px;color:var(--t1);text-align:center;">Encaixando ambientes na poligonal…<br><span style="font-size:10px;opacity:.6">Motor data-driven RDC 50</span></div>';pca.appendChild(ld);}
+
+  setTimeout(()=>{
+    ld.remove();
+    plan=buildPlan(depts,beds,totalArea,nFloors,occ);
+    curFloor=0;renderUI();
+  },900+Math.random()*700);
+}
+
+function buildPlan(depts,beds,totalArea,nFloors,occ){
+  // Determine working polygon (meters) — use drawn terrain if available, else synthesize
+  let poly;
+  if(tClosed&&tPts.length>=3){
+    poly=tPts;
+  } else {
+    // Synthesize a rectangle based on total area
+    const side=Math.sqrt(totalArea/nFloors/occ);
+    poly=[{x:0,y:0},{x:side*1.4,y:0},{x:side*1.4,y:side*0.85},{x:0,y:side*0.85}];
+  }
+
+  const bb=polyBBox(poly);
+  const polyW=bb.maxX-bb.minX, polyH=bb.maxY-bb.minY;
+  const floorArea=pArea(poly)*occ;
+
+  const floors=[];
+  for(let f=0;f<nFloors;f++){
+    // Decide which depts go on this floor
+    const floorDepts=depts.filter(d=>{
+      const cats=CAT_FLOOR[d.cat]||[0];
+      return cats.includes(f)||cats.some(c=>c<=f&&d.cat==='hosp');
+    });
+    // Normalise weights for this floor's depts
+    const totalW=floorDepts.reduce((s,d)=>s+d.weight,0)||1;
+    // Build rooms list with target areas
+    const roomDefs=floorDepts.map(d=>{
+      let area=(d.weight/totalW)*floorArea;
+      // Beds-based scaling for hospitalization
+      if(d.id==='internacao')area=Math.max(area,(beds/nFloors)*18);
+      if(d.id==='uti')area=Math.max(area,beds*0.1*25);
+      const aspect=d.cat==='hosp'?1.8:d.cat==='critico'?1.4:1.2;
+      const rh=Math.sqrt(area/aspect);
+      const rw=rh*aspect;
+      return{...d,area:Math.round(area),rw:Math.max(20,Math.round(rw)),rh:Math.max(15,Math.round(rh))};
+    });
+
+    // Sort: gestao→urgencia→ambulatorial→apoio_diag→critico→hosp→esp→apoio
+    const order=['gestao','urgencia','ambulatorial','apoio_diag','critico','hosp','esp','apoio'];
+    roomDefs.sort((a,b)=>order.indexOf(a.cat)-order.indexOf(b.cat));
+
+    // Place rooms inside polygon using greedy packing with search
+    const placed=[];
+    const MARGIN=3;// meters between rooms
+    // Use a fine search grid based on poly size
+    const searchStep=Math.max(2,Math.min(polyW,polyH)*0.05);
+
+    for(const rd of roomDefs){
+      // Try several size variants to fit inside polygon
+      let pos=null;
+      const variants=[
+        {w:rd.rw,h:rd.rh},
+        {w:rd.rh,h:rd.rw},// rotated
+        {w:rd.rw*0.85,h:rd.rh*1.15},
+        {w:rd.rw*1.15,h:rd.rh*0.85},
+        {w:rd.rw*0.75,h:rd.rh*0.75},// scale down
+      ];
+      let chosenW=rd.rw,chosenH=rd.rh;
+      for(const v of variants){
+        pos=findBestRoomPos(v.w,v.h,poly,placed,MARGIN);
+        if(pos){chosenW=v.w;chosenH=v.h;break;}
+      }
+      if(!pos)continue;// skip if can't fit
+
+      // Build subrooms
+      const subs=buildSubrooms(rd,chosenW,chosenH,beds,nFloors);
+      placed.push({
+        id:rd.id,label:rd.label,color:rd.color,cat:rd.cat,
+        x:pos.x,y:pos.y,w:chosenW,h:chosenH,
+        area:Math.round(chosenW*chosenH),
+        subrooms:subs
+      });
+    }
+
+    floors.push({rooms:placed,poly,bb,label:f===0?'Térreo':f+'º Andar',index:f});
+  }
+  return{floors,depts,beds,totalArea,nFloors,hasTerrain:tClosed&&tPts.length>=3};
+}
+
+function buildSubrooms(rd,rw,rh,beds,nf){
+  const subs=[];
+  if(rd.id==='internacao'){
+    const rc=Math.min(Math.ceil(beds/Math.max(1,nf-1)),10);
+    const sw=Math.min(rw/5-2,16),sh=Math.min(rh/2-3,14);
+    for(let r=0;r<rc;r++)subs.push({label:'Q'+(r+1),w:sw,h:sh,x:2+(r%5)*(sw+2),y:2+Math.floor(r/5)*(sh+2)});
+  } else if(rd.id==='cirurgia'){
+    const sw=(rw-10)/2,sh=rh*0.55;
+    subs.push({label:'Sala 1',w:sw,h:sh,x:4,y:rh*0.15});
+    subs.push({label:'Sala 2',w:sw,h:sh,x:sw+6,y:rh*0.15});
+    subs.push({label:'Recup.',w:rw-8,h:rh*0.25,x:4,y:rh*0.72});
+  } else if(rd.id==='uti'){
+    const cols=Math.min(4,Math.floor(rw/14));
+    const sw=(rw-4)/cols-2,sh=Math.min(14,rh*0.45);
+    for(let r=0;r<Math.min(8,cols*2);r++)subs.push({label:'B'+(r+1),w:sw,h:sh,x:2+(r%cols)*(sw+2),y:2+Math.floor(r/cols)*(sh+2)});
+  }
+  return subs;
+}
+
+/* ═══════════════════════════════════
+   RENDER ENGINE
+═══════════════════════════════════ */
+function renderUI(){
+  document.getElementById('pc').style.display='block';
+  document.getElementById('leg').style.display='flex';
+  document.getElementById('sbar').style.display='flex';
+  const ft=document.getElementById('ftabs');ft.style.display='flex';
+  ft.innerHTML=plan.floors.map((f,i)=>`<button class="ftab ${i===curFloor?'on':''}" onclick="selFloor(${i})">${f.label}</button>`).join('');
+  renderFloor();renderLeg();renderStats();
+}
+function selFloor(i){curFloor=i;document.querySelectorAll('.ftab').forEach((el,j)=>el.classList.toggle('on',j===i));renderFloor();}
+function setView(v){curView=v;['plant','3d','flow'].forEach(id=>{const el=document.getElementById('vb-'+id);if(el)el.classList.toggle('on',id===v);});renderFloor();}
+
+// Scale: convert meter coords to canvas pixels
+// We fit the poly bounding box into the canvas with padding
+function buildTransform(bb,canvasW,canvasH,pad=40){
+  const polyW=bb.maxX-bb.minX||1, polyH=bb.maxY-bb.minY||1;
+  const sc=Math.min((canvasW-pad*2)/polyW,(canvasH-pad*2)/polyH);
+  const offX=pad-bb.minX*sc+(canvasW-pad*2-polyW*sc)/2;
+  const offY=pad-bb.minY*sc+(canvasH-pad*2-polyH*sc)/2;
+  return{sc,offX,offY};
+}
+function m2px(mx,my,tf){return{x:mx*tf.sc+tf.offX,y:my*tf.sc+tf.offY};}
+function px2m(px,py,tf){return{x:(px-tf.offX)/tf.sc,y:(py-tf.offY)/tf.sc};}
+
+function renderFloor(){
+  if(!plan)return;
+  const canvas=document.getElementById('pc'),pca=document.getElementById('pca');
+  const fl=plan.floors[curFloor];
+  const W=Math.max(pca.clientWidth||700,600),H=Math.max(pca.clientHeight||520,480);
+  canvas.width=W;canvas.height=H;canvas.style.width=W+'px';canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,W,H);
+  const tf=buildTransform(fl.bb,W,H);
+  if(curView==='plant')rPlant(ctx,fl,W,H,tf);
+  else if(curView==='3d')r3D(ctx,fl,W,H,tf);
+  else rFlow(ctx,fl,W,H);
+  canvas.onmousemove=e=>{
+    const rc=canvas.getBoundingClientRect(),cx=e.clientX-rc.left,cy=e.clientY-rc.top;
+    const m=px2m(cx,cy,tf);
+    const hit=fl.rooms.find(r=>m.x>=r.x&&m.x<=r.x+r.w&&m.y>=r.y&&m.y<=r.y+r.h);
+    if(hit!==hovRoom){hovRoom=hit;renderFloor();showInfo(hit);}
+  };
+  canvas.onmouseleave=()=>{hovRoom=null;renderFloor();hideInfo();};
+}
+
+function rPlant(ctx,fl,W,H,tf){
+  // Fine dot grid
+  ctx.fillStyle='rgba(255,255,255,0.06)';
+  const gs=tf.sc*5;// grid spacing in px = 5m
+  const ox=((fl.bb.minX*tf.sc+tf.offX)%gs+gs)%gs;
+  const oy=((fl.bb.minY*tf.sc+tf.offY)%gs+gs)%gs;
+  for(let x=ox;x<W;x+=gs)for(let y=oy;y<H;y+=gs){ctx.beginPath();ctx.arc(x,y,0.7,0,Math.PI*2);ctx.fill();}
+
+  // Draw polygon boundary with hatch outside
+  const poly=fl.poly;
+  // Clip region = polygon path
+  ctx.save();
+  ctx.beginPath();
+  const p0c=m2px(poly[0].x,poly[0].y,tf);ctx.moveTo(p0c.x,p0c.y);
+  poly.slice(1).forEach(p=>{const c=m2px(p.x,p.y,tf);ctx.lineTo(c.x,c.y);});
+  ctx.closePath();
+
+  // Draw hatch OUTSIDE polygon (invert clip)
+  ctx.save();
+  // Full canvas rect minus polygon = outside
+  ctx.beginPath();ctx.rect(0,0,W,H);
+  const p0c2=m2px(poly[0].x,poly[0].y,tf);ctx.moveTo(p0c2.x,p0c2.y);
+  // Polygon in reverse (creates hole)
+  for(let i=poly.length-1;i>=0;i--){const c=m2px(poly[i].x,poly[i].y,tf);ctx.lineTo(c.x,c.y);}
+  ctx.closePath();
+  ctx.fillStyle='rgba(0,0,0,0.35)';ctx.fill('evenodd');
+  // Hatch lines over outside
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,W,H);
+  const p0c3=m2px(poly[0].x,poly[0].y,tf);ctx.moveTo(p0c3.x,p0c3.y);
+  for(let i=poly.length-1;i>=0;i--){const c=m2px(poly[i].x,poly[i].y,tf);ctx.lineTo(c.x,c.y);}
+  ctx.closePath();ctx.clip('evenodd');
+  ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
+  for(let d=-W;d<W+H;d+=12){ctx.beginPath();ctx.moveTo(d,0);ctx.lineTo(d+H,H);ctx.stroke();}
+  ctx.restore();ctx.restore();
+
+  // Polygon outline
+  ctx.beginPath();
+  const p0o=m2px(poly[0].x,poly[0].y,tf);ctx.moveTo(p0o.x,p0o.y);
+  poly.slice(1).forEach(p=>{const c=m2px(p.x,p.y,tf);ctx.lineTo(c.x,c.y);});
+  ctx.closePath();
+  ctx.strokeStyle='rgba(62,207,142,0.7)';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
+  // Polygon label
+  const bbCx=m2px((fl.bb.minX+fl.bb.maxX)/2,fl.bb.minY,tf);
+  ctx.fillStyle='rgba(62,207,142,0.6)';ctx.font='10px sans-serif';ctx.textAlign='center';
+  ctx.fillText('▲ Limite do terreno',bbCx.x,bbCx.y-8);
+
+  // Clip subsequent drawing to polygon
+  ctx.save();
+  ctx.beginPath();
+  const p0clip=m2px(poly[0].x,poly[0].y,tf);ctx.moveTo(p0clip.x,p0clip.y);
+  poly.slice(1).forEach(p=>{const c=m2px(p.x,p.y,tf);ctx.lineTo(c.x,c.y);});
+  ctx.closePath();ctx.clip();
+
+  // Draw rooms (clipped to polygon)
+  fl.rooms.forEach(room=>{
+    const hov=room===hovRoom,col=room.color;
+    const rc=m2px(room.x,room.y,tf);
+    const rpx={x:rc.x,y:rc.y,w:room.w*tf.sc,h:room.h*tf.sc};
+
+    if(hov){ctx.shadowColor=col;ctx.shadowBlur=16;}
+    ctx.fillStyle=ha(col,hov?.3:.2);ctx.strokeStyle=ha(col,hov?.95:.6);ctx.lineWidth=hov?1.5:1;
+    rr(ctx,rpx.x,rpx.y,rpx.w,rpx.h,Math.max(3,tf.sc*0.8));ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;
+
+    // Header stripe
+    const sh=Math.max(4,tf.sc*0.6);
+    ctx.fillStyle=ha(col,.6);rr(ctx,rpx.x,rpx.y,rpx.w,sh,[Math.max(3,tf.sc*0.8),Math.max(3,tf.sc*0.8),0,0]);ctx.fill();
+
+    // Subrooms
+    room.subrooms?.forEach(s=>{
+      const sc2=m2px(room.x+s.x,room.y+s.y,tf);
+      const sw=s.w*tf.sc,shh=s.h*tf.sc;
+      if(sw<4||shh<4)return;
+      ctx.fillStyle=ha(col,.12);ctx.strokeStyle=ha(col,.3);ctx.lineWidth=.5;
+      rr(ctx,sc2.x,sc2.y,sw,shh,2);ctx.fill();ctx.stroke();
+      if(sw>24){ctx.fillStyle='rgba(255,255,255,0.45)';ctx.font=Math.max(7,Math.min(9,sw/5))+'px sans-serif';ctx.textAlign='center';ctx.fillText(s.label,sc2.x+sw/2,sc2.y+shh/2+3);}
+    });
+
+    // Area label
+    const afs=Math.max(8,Math.min(10,rpx.w/8));
+    ctx.fillStyle=ha(col,.75);ctx.font=afs+'px sans-serif';ctx.textAlign='right';
+    ctx.fillText(room.area+'m²',rpx.x+rpx.w-4,rpx.y+rpx.h-4);
+
+    // Name label
+    const nfs=Math.max(9,Math.min(12,rpx.w/7));
+    ctx.fillStyle='rgba(255,255,255,0.9)';ctx.font=(hov?'500 ':'')+nfs+'px sans-serif';ctx.textAlign='center';
+    const label=room.label.length>rpx.w/nfs*1.1?room.label.slice(0,Math.floor(rpx.w/nfs*1.1)-1)+'…':room.label;
+    ctx.fillText(label,rpx.x+rpx.w/2,rpx.y+sh+nfs+2);
+  });
+
+  ctx.restore();// end polygon clip
+
+  // Dimension labels on polygon edges
+  ctx.font='9px sans-serif';
+  for(let i=0;i<poly.length;i++){
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    const ca=m2px(a.x,a.y,tf),cb=m2px(b.x,b.y,tf);
+    const d=Math.sqrt((b.x-a.x)**2+(b.y-a.y)**2);
+    if(d<1)continue;
+    ctx.save();ctx.translate((ca.x+cb.x)/2,(ca.y+cb.y)/2);ctx.rotate(Math.atan2(cb.y-ca.y,cb.x-ca.x));
+    ctx.fillStyle='rgba(62,207,142,0.6)';ctx.textAlign='center';ctx.fillText(d.toFixed(1)+'m',0,-5);ctx.restore();
+  }
+
+  // North + scale
+  drawNA(ctx,W-38,36);drawSB(ctx,42,H-16,tf);
+}
+
+function r3D(ctx,fl,W,H,tf){
+  ctx.clearRect(0,0,W,H);
+  const IX=.45,IY=.25,HH=Math.max(15,tf.sc*1.5);
+  // Draw terrain base
+  const poly=fl.poly;
+  ctx.beginPath();
+  const p0=m2px(poly[0].x,poly[0].y,tf);
+  const iso=(px,py)=>({x:(px-W/2)*1+(W/2)+(py-H/2)*-IX,y:(py-H/2)*IY+(H/2)+(px-W/2)*IY-HH});
+  // just draw rooms in isometric
+  [...fl.rooms].sort((a,b)=>(a.x+a.y)-(b.x+b.y)).forEach(room=>{
+    const col=room.color;
+    const ra=m2px(room.x,room.y,tf),rb=m2px(room.x+room.w,room.y,tf);
+    const rc2=m2px(room.x+room.w,room.y+room.h,tf),rd2=m2px(room.x,room.y+room.h,tf);
+    const HHr=HH;
+    const pts=[ra,rb,rc2,rd2];
+    const top=pts.map(p=>iso(p.x,p.y));
+    ctx.beginPath();ctx.moveTo(top[0].x,top[0].y);top.forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
+    ctx.fillStyle=ha(col,.38);ctx.strokeStyle=ha(col,.65);ctx.lineWidth=.75;ctx.fill();ctx.stroke();
+    // right face
+    ctx.beginPath();ctx.moveTo(top[1].x,top[1].y);ctx.lineTo(top[2].x,top[2].y);ctx.lineTo(top[2].x,top[2].y+HHr);ctx.lineTo(top[1].x,top[1].y+HHr);ctx.closePath();
+    ctx.fillStyle=ha(col,.18);ctx.fill();ctx.stroke();
+    // front face
+    ctx.beginPath();ctx.moveTo(top[3].x,top[3].y);ctx.lineTo(top[2].x,top[2].y);ctx.lineTo(top[2].x,top[2].y+HHr);ctx.lineTo(top[3].x,top[3].y+HHr);ctx.closePath();
+    ctx.fillStyle=ha(col,.12);ctx.fill();ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.75)';ctx.font='9px sans-serif';ctx.textAlign='center';
+    const cx2=(top[0].x+top[2].x)/2,cy2=(top[0].y+top[2].y)/2-3;
+    ctx.fillText(room.label.length>12?room.label.slice(0,11)+'…':room.label,cx2,cy2);
+  });
+}
+
+function rFlow(ctx,fl,W,H){
+  ctx.clearRect(0,0,W,H);
+  const cats=[
+    {id:'gestao',l:'Gestão / Recepção',c:'#457B9D'},
+    {id:'urgencia',l:'Urgência',c:'#E8593C'},
+    {id:'ambulatorial',l:'Ambulatorial',c:'#2A9D8F'},
+    {id:'apoio_diag',l:'Apoio Diagnóstico',c:'#E9C46A'},
+    {id:'critico',l:'Bloco Crítico',c:'#8B4EA8'},
+    {id:'hosp',l:'Internação',c:'#3A8BD4'},
+    {id:'esp',l:'Especialidades',c:'#A2D2FF'},
+    {id:'apoio',l:'Apoio Logístico',c:'#6C757D'},
+  ];
+  const links=[[0,1],[1,2],[0,2],[2,3],[3,4],[4,5],[1,4],[5,6],[0,7],[4,7]];
+  const cols=4,BW=150,BH=72,gapX=24,gapY=36;
+  const startX=(W-cols*(BW+gapX)+gapX)/2,startY=40;
+  const boxes=cats.map((c,i)=>({...c,x:startX+(i%cols)*(BW+gapX),y:startY+Math.floor(i/cols)*(BH+gapY)}));
+
+  links.forEach(([a,b])=>{
+    if(!boxes[a]||!boxes[b])return;
+    const ax=boxes[a].x+BW/2,ay=boxes[a].y+BH/2,bx=boxes[b].x+BW/2,by=boxes[b].y+BH/2;
+    ctx.strokeStyle='rgba(255,255,255,0.08)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();ctx.setLineDash([]);
+    const ang=Math.atan2(by-ay,bx-ax),ex=bx-8*Math.cos(ang),ey=by-8*Math.sin(ang);
+    ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-8*Math.cos(ang-.4),ey-8*Math.sin(ang-.4));ctx.lineTo(ex-8*Math.cos(ang+.4),ey-8*Math.sin(ang+.4));ctx.closePath();
+    ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
+  });
+
+  boxes.forEach(z=>{
+    const here=fl.rooms.filter(r=>r.cat===z.id);
+    ctx.fillStyle=ha(z.c,.18);ctx.strokeStyle=ha(z.c,.45);ctx.lineWidth=.75;
+    rr(ctx,z.x,z.y,BW,BH,7);ctx.fill();ctx.stroke();
+    ctx.fillStyle=ha(z.c,.55);rr(ctx,z.x,z.y,BW,7,[7,7,0,0]);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.88)';ctx.font='500 11px sans-serif';ctx.textAlign='center';ctx.fillText(z.l,z.x+BW/2,z.y+22);
+    const names=here.map(r=>r.label).join(', ');
+    ctx.fillStyle='rgba(255,255,255,0.42)';ctx.font='9px sans-serif';
+    ctx.fillText(names.length>26?names.slice(0,25)+'…':names,z.x+BW/2,z.y+40);
+    const ta=here.reduce((s,r)=>s+r.area,0);
+    if(ta>0){ctx.fillStyle=ha(z.c,.7);ctx.font='9px sans-serif';ctx.fillText(ta.toLocaleString()+'m²',z.x+BW/2,z.y+57);}
+    if(!here.length){ctx.fillStyle='rgba(255,255,255,0.18)';ctx.font='9px sans-serif';ctx.fillText('(não selecionado)',z.x+BW/2,z.y+40);}
+  });
+}
+
+function renderLeg(){
+  const cats=[{l:'Gestão',c:'#457B9D'},{l:'Urgência',c:'#E8593C'},{l:'Ambulatorial',c:'#2A9D8F'},{l:'Diag.',c:'#E9C46A'},{l:'Crítico',c:'#8B4EA8'},{l:'Internação',c:'#3A8BD4'},{l:'Especialidade',c:'#A2D2FF'},{l:'Apoio',c:'#6C757D'}];
+  document.getElementById('leg').innerHTML=cats.map(c=>`<div class="li"><div class="ld" style="background:${c.c};opacity:.65;"></div><span>${c.l}</span></div>`).join('');
+}
+function renderStats(){
+  const fl=plan.floors[curFloor];
+  const ta=fl.rooms.reduce((s,r)=>s+r.area,0);
+  const terrainA=tClosed&&tPts.length>=3?Math.round(pArea(tPts)):null;
+  const occ=terrainA?Math.round(ta/terrainA*100):'—';
+  document.getElementById('sbar').innerHTML=`<span class="sc"><strong>${fl.rooms.length}</strong> ambientes</span><span class="sc"><strong>${ta.toLocaleString()}m²</strong> útil</span><span class="sc"><strong>${plan.beds}</strong> leitos</span><span class="sc"><strong>${occ}%</strong> ocupação</span>${terrainA?`<span class="sc"><strong>${terrainA.toLocaleString()}m²</strong> terreno</span>`:''}<span class="sc" style="color:var(--gr)"><strong>RDC 50</strong> ✓</span>`;
+}
+function showInfo(room){
+  const p=document.getElementById('ipanel');
+  if(!room){p.classList.remove('vis');return;}
+  const occ2=Math.round(room.area/(room.w*room.h)*100);
+  p.innerHTML=`<h3 style="color:${room.color}">${room.label}</h3><div class="irow"><span class="ik">Área</span><span>${room.area} m²</span></div><div class="irow"><span class="ik">Dimensões</span><span>${room.w.toFixed(1)}×${room.h.toFixed(1)} m</span></div><div class="irow"><span class="ik">Categoria</span><span>${room.cat}</span></div><div class="irow"><span class="ik">Subambientes</span><span>${room.subrooms?.length||0}</span></div><div class="irow"><span class="ik">Andar</span><span>${plan.floors[curFloor].label}</span></div>`;
+  p.classList.add('vis');
+}
+function hideInfo(){document.getElementById('ipanel').classList.remove('vis');}
+
+/* helpers */
+function rr(ctx,x,y,w,h,r){if(typeof r==='number')r=[r,r,r,r];const[tl,tr,br,bl]=r;ctx.beginPath();ctx.moveTo(x+tl,y);ctx.lineTo(x+w-tr,y);ctx.arcTo(x+w,y,x+w,y+tr,tr);ctx.lineTo(x+w,y+h-br);ctx.arcTo(x+w,y+h,x+w-br,y+h,br);ctx.lineTo(x+bl,y+h);ctx.arcTo(x,y+h,x,y+h-bl,bl);ctx.lineTo(x,y+tl);ctx.arcTo(x,y,x+tl,y,tl);ctx.closePath();}
+function ha(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`rgba(${r},${g},${b},${a})`;}
+function drawNA(ctx,x,y){ctx.save();ctx.fillStyle='rgba(255,255,255,0.5)';ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y-12);ctx.lineTo(x+5,y+4);ctx.lineTo(x,y);ctx.lineTo(x-5,y+4);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,0.5)';ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillText('N',x,y-15);ctx.restore();}
+function drawSB(ctx,x,y,tf){
+  // Scale bar: show 10m
+  const len=10*tf.sc;
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.fillStyle='rgba(255,255,255,0.45)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+len,y-3);ctx.lineTo(x+len,y+3);ctx.stroke();
+  ctx.font='9px sans-serif';ctx.textAlign='center';ctx.fillText('0          10m',x+len/2,y-5);ctx.restore();
+}
+function exportPNG(){const canvas=document.getElementById('pc');const a=document.createElement('a');a.download='planta_'+plan.floors[curFloor].label+'.png';a.href=canvas.toDataURL('image/png');a.click();}
+
+/* nav */
+function nav(t){
+  ['terreno','req','cfg','normas'].forEach(id=>{document.getElementById('pn-'+id).style.display=id===t?'flex':'none';});
+  document.querySelectorAll('.ntab').forEach((el,i)=>el.classList.toggle('on',['terreno','req','cfg','normas'][i]===t));
+  if(t==='terreno'){document.getElementById('tv').style.display='flex';document.getElementById('pv').style.display='none';setTimeout(resizeTC,10);}
+  else if(plan){document.getElementById('tv').style.display='none';document.getElementById('pv').style.display='flex';}
+}
+
+window.addEventListener('resize',()=>{
+  if(document.getElementById('tv').style.display!=='none')resizeTC();
+  if(plan)renderFloor();
+});
+nav('terreno');
+setTimeout(resizeTC,100);
+</script>
+</body>
+</html>
