@@ -218,11 +218,12 @@ canvas{display:block;}
     <div class="tbar">
       <span class="tlbl">Visualização:</span>
       <button class="btn on" id="vb-plant" onclick="setView('plant')">Planta</button>
-      <button class="btn" id="vb-3d" onclick="setView('3d')">3D</button>
+      <button class="btn" id="vb-3d" onclick="setView('3d')">3D Volumes</button>
       <button class="btn" id="vb-flow" onclick="setView('flow')">Fluxograma</button>
       <span class="sp"></span>
       <span class="badge">Gerado</span>
       <button class="btn" onclick="exportPNG()">⬇ PNG</button>
+      <button class="btn" id="btn-ifc" onclick="showIfcModal()" style="border-color:rgba(62,207,142,0.4);color:var(--gr);">⬇ IFC</button>
       <button class="btn" onclick="genPlan()">↺ Regenerar</button>
       <button class="btn" onclick="nav('terreno')">← Terreno</button>
     </div>
@@ -232,12 +233,67 @@ canvas{display:block;}
         <div style="text-align:center"><div style="font-size:13px;font-weight:500;margin-bottom:3px">Nenhuma planta gerada</div><div style="font-size:12px;color:var(--t2)">Configure requisitos e gere a planta</div></div>
       </div>
       <canvas id="pc" style="display:none;"></canvas>
+      <div id="gl-wrap" style="display:none;position:absolute;inset:0;">
+        <canvas id="gl-canvas" style="width:100%;height:100%;display:block;"></canvas>
+        <div id="gl-hud" style="position:absolute;bottom:14px;left:14px;font-size:11px;color:rgba(255,255,255,0.45);pointer-events:none;line-height:1.7;">
+          Arrastar = orbitar · Scroll = zoom · Shift+drag = pan
+        </div>
+        <div id="gl-legend" style="position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:4px;pointer-events:none;"></div>
+        <div style="position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:5px;">
+          <button onclick="gl3d_resetCamera()" class="btn" style="font-size:10px;padding:4px 8px;">⌖ Reset</button>
+          <button onclick="gl3d_toggleWireframe()" class="btn" style="font-size:10px;padding:4px 8px;" id="gl-wire-btn">⬡ Wire</button>
+          <button onclick="gl3d_toggleFloor()" class="btn" style="font-size:10px;padding:4px 8px;" id="gl-floor-btn">▦ Pisos</button>
+          <button onclick="gl3d_toggleWalls()" class="btn" style="font-size:10px;padding:4px 8px;" id="gl-wall-btn">▤ Paredes</button>
+          <button onclick="gl3d_explode()" class="btn" style="font-size:10px;padding:4px 8px;" id="gl-explode-btn">⇅ Explodir</button>
+        </div>
+      </div>
       <div id="ipanel" class="ipanel"></div>
     </div>
     <div class="leg" id="leg" style="display:none;"></div>
     <div class="sbar" id="sbar" style="display:none;"></div>
   </div>
 </div>
+</div>
+
+<!-- IFC EXPORT MODAL -->
+<div id="ifc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg1);border:1px solid var(--b2);border-radius:12px;width:480px;max-width:94vw;padding:0;overflow:hidden;">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--b);display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;">
+        <div style="font-size:14px;font-weight:500;">Exportar modelo IFC</div>
+        <div style="font-size:11px;color:var(--t2);margin-top:2px;">IFC 2×3 · compatível com Revit, ArchiCAD, FreeCAD, BIMserver</div>
+      </div>
+      <button onclick="closeIfcModal()" style="background:none;border:none;color:var(--t2);font-size:18px;cursor:pointer;line-height:1;">✕</button>
+    </div>
+    <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="fld"><label>Pé-direito por andar (m)</label><input type="number" id="ifc-height" value="3.0" min="2.4" max="6" step="0.1"></div>
+        <div class="fld"><label>Espessura da laje (m)</label><input type="number" id="ifc-slab" value="0.25" min="0.1" max="0.5" step="0.05"></div>
+        <div class="fld"><label>Espessura da parede (m)</label><input type="number" id="ifc-wall" value="0.20" min="0.1" max="0.4" step="0.05"></div>
+        <div class="fld"><label>Escopo</label>
+          <select id="ifc-include"><option value="all">Todos os andares</option><option value="current">Andar atual</option></select>
+        </div>
+      </div>
+      <div>
+        <div class="slabel">Elementos a exportar</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;">
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="ifc-spaces" checked> IfcSpace</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="ifc-slabs" checked> IfcSlab</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="ifc-walls" checked> IfcWall</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="ifc-site" checked> IfcSite</label>
+        </div>
+      </div>
+      <div id="ifc-preview" style="background:var(--bg2);border:1px solid var(--b);border-radius:6px;padding:10px 12px;font-size:11px;color:var(--t1);line-height:1.7;"></div>
+      <div id="ifc-progress" style="display:none;flex-direction:column;gap:6px;">
+        <div style="height:4px;background:var(--bg3);border-radius:2px;overflow:hidden;"><div id="ifc-bar" style="height:100%;background:var(--gr);width:0%;transition:width .3s;border-radius:2px;"></div></div>
+        <div id="ifc-msg" style="font-size:11px;color:var(--t2);">Preparando…</div>
+      </div>
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid var(--b);display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn" onclick="closeIfcModal()">Cancelar</button>
+      <button class="btn-g" style="width:auto;padding:8px 20px;" onclick="runIfcExport()">⬇ Gerar arquivo .ifc</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -653,7 +709,24 @@ function renderUI(){
   renderFloor();renderLeg();renderStats();
 }
 function selFloor(i){curFloor=i;document.querySelectorAll('.ftab').forEach((el,j)=>el.classList.toggle('on',j===i));renderFloor();}
-function setView(v){curView=v;['plant','3d','flow'].forEach(id=>{const el=document.getElementById('vb-'+id);if(el)el.classList.toggle('on',id===v);});renderFloor();}
+function setView(v){
+  curView=v;
+  ['plant','3d','flow'].forEach(id=>{const el=document.getElementById('vb-'+id);if(el)el.classList.toggle('on',id===v);});
+  const pc=document.getElementById('pc');
+  const glw=document.getElementById('gl-wrap');
+  if(v==='3d'){
+    pc.style.display='none';
+    glw.style.display='block';
+    // Init Three.js if needed, then build
+    if(!_3d.ready){ gl3d_init(); }
+    else { setTimeout(gl3d_build,30); }
+  } else {
+    glw.style.display='none';
+    gl3d_stopLoop();
+    pc.style.display='block';
+    renderFloor();
+  }
+}
 
 // Scale: convert meter coords to canvas pixels
 // We fit the poly bounding box into the canvas with padding
@@ -796,34 +869,369 @@ function rPlant(ctx,fl,W,H,tf){
 }
 
 function r3D(ctx,fl,W,H,tf){
+  // Legacy canvas 3D is replaced by WebGL — this is a no-op fallback
   ctx.clearRect(0,0,W,H);
-  const IX=.45,IY=.25,HH=Math.max(15,tf.sc*1.5);
-  // Draw terrain base
-  const poly=fl.poly;
-  ctx.beginPath();
-  const p0=m2px(poly[0].x,poly[0].y,tf);
-  const iso=(px,py)=>({x:(px-W/2)*1+(W/2)+(py-H/2)*-IX,y:(py-H/2)*IY+(H/2)+(px-W/2)*IY-HH});
-  // just draw rooms in isometric
-  [...fl.rooms].sort((a,b)=>(a.x+a.y)-(b.x+b.y)).forEach(room=>{
-    const col=room.color;
-    const ra=m2px(room.x,room.y,tf),rb=m2px(room.x+room.w,room.y,tf);
-    const rc2=m2px(room.x+room.w,room.y+room.h,tf),rd2=m2px(room.x,room.y+room.h,tf);
-    const HHr=HH;
-    const pts=[ra,rb,rc2,rd2];
-    const top=pts.map(p=>iso(p.x,p.y));
-    ctx.beginPath();ctx.moveTo(top[0].x,top[0].y);top.forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
-    ctx.fillStyle=ha(col,.38);ctx.strokeStyle=ha(col,.65);ctx.lineWidth=.75;ctx.fill();ctx.stroke();
-    // right face
-    ctx.beginPath();ctx.moveTo(top[1].x,top[1].y);ctx.lineTo(top[2].x,top[2].y);ctx.lineTo(top[2].x,top[2].y+HHr);ctx.lineTo(top[1].x,top[1].y+HHr);ctx.closePath();
-    ctx.fillStyle=ha(col,.18);ctx.fill();ctx.stroke();
-    // front face
-    ctx.beginPath();ctx.moveTo(top[3].x,top[3].y);ctx.lineTo(top[2].x,top[2].y);ctx.lineTo(top[2].x,top[2].y+HHr);ctx.lineTo(top[3].x,top[3].y+HHr);ctx.closePath();
-    ctx.fillStyle=ha(col,.12);ctx.fill();ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,0.75)';ctx.font='9px sans-serif';ctx.textAlign='center';
-    const cx2=(top[0].x+top[2].x)/2,cy2=(top[0].y+top[2].y)/2-3;
-    ctx.fillText(room.label.length>12?room.label.slice(0,11)+'…':room.label,cx2,cy2);
-  });
+  ctx.fillStyle='rgba(255,255,255,0.1)';ctx.font='13px sans-serif';ctx.textAlign='center';
+  ctx.fillText('Inicializando visualizador 3D…',W/2,H/2);
 }
+
+/* ═══════════════════════════════════════════════════════
+   WEBGL 3D ENGINE  (Three.js r128 via CDN)
+   Renders walls, floors, slabs, terrain per storey.
+   Controls: orbit (drag), zoom (scroll), pan (shift+drag)
+═══════════════════════════════════════════════════════ */
+let _3d={ready:false,scene:null,cam:null,renderer:null,meshes:[],
+         wireframe:false,showFloors:true,showWalls:true,exploded:false,
+         floorH:3.2,wallT:0.18,slabT:0.22,
+         drag:false,lastMouse:{x:0,y:0},shift:false,
+         camTheta:0.7,camPhi:0.85,camR:120,camTarget:{x:0,y:0,z:0}};
+
+function gl3d_init(){
+  if(typeof THREE==='undefined'){
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+    s.onload=()=>{ _3d.ready=true; if(plan&&curView==='3d') gl3d_build(); };
+    document.head.appendChild(s);
+  } else { _3d.ready=true; }
+}
+
+function gl3d_ensureRenderer(){
+  const wrap=document.getElementById('gl-wrap');
+  const cv=document.getElementById('gl-canvas');
+  const W=wrap.clientWidth||800, H=wrap.clientHeight||500;
+  if(!_3d.renderer){
+    _3d.renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    _3d.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    _3d.renderer.shadowMap.enabled=true;
+    _3d.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    _3d.renderer.setClearColor(0x0f1117,1);
+  }
+  _3d.renderer.setSize(W,H,false);
+  if(!_3d.scene){
+    _3d.scene=new THREE.Scene();
+    _3d.scene.fog=new THREE.FogExp2(0x0f1117,0.004);
+  }
+  if(!_3d.cam){
+    _3d.cam=new THREE.PerspectiveCamera(45,W/H,0.1,2000);
+  }
+  _3d.cam.aspect=W/H;
+  _3d.cam.updateProjectionMatrix();
+}
+
+function gl3d_build(){
+  if(!_3d.ready||!plan)return;
+  gl3d_ensureRenderer();
+  const scene=_3d.scene;
+  // Clear scene
+  while(scene.children.length>0)scene.remove(scene.children[0]);
+  _3d.meshes=[];
+
+  const FH=_3d.floorH, WT=_3d.wallT, ST=_3d.slabT;
+  const allFloors=plan.floors;
+
+  // Lights
+  const ambient=new THREE.AmbientLight(0xffffff,0.45);scene.add(ambient);
+  const sun=new THREE.DirectionalLight(0xfff4e0,1.1);
+  sun.position.set(80,120,60);sun.castShadow=true;
+  sun.shadow.mapSize.width=2048;sun.shadow.mapSize.height=2048;
+  sun.shadow.camera.near=1;sun.shadow.camera.far=500;
+  sun.shadow.camera.left=-150;sun.shadow.camera.right=150;
+  sun.shadow.camera.top=150;sun.shadow.camera.bottom=-150;
+  scene.add(sun);
+  const fill=new THREE.DirectionalLight(0xc8d8ff,0.4);fill.position.set(-60,40,-40);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,0.25);rim.position.set(0,20,80);scene.add(rim);
+
+  // Compute centre of all rooms for camera target
+  let cx=0,cy=0,n=0;
+  allFloors.forEach(fl=>fl.rooms.forEach(r=>{cx+=r.x+r.w/2;cy+=r.y+r.h/2;n++;}));
+  if(n>0){cx/=n;cy/=n;}
+  _3d.camTarget={x:cx,y:allFloors.length*FH*0.4,z:cy};
+
+  // Materials cache by room colour
+  const matCache={};
+  function getRoomMat(hex,alpha=1){
+    const key=hex+alpha;
+    if(!matCache[key]){
+      const r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+      matCache[key]=new THREE.MeshLambertMaterial({color:new THREE.Color(r,g,b),transparent:alpha<1,opacity:alpha,side:THREE.FrontSide});
+    }
+    return matCache[key];
+  }
+  const wallMat=new THREE.MeshLambertMaterial({color:0xd0d8e8,side:THREE.FrontSide});
+  const wallMatInner=new THREE.MeshLambertMaterial({color:0xe8eaf0,transparent:true,opacity:0.85,side:THREE.BackSide});
+  const floorMat=new THREE.MeshLambertMaterial({color:0x1e2535,side:THREE.FrontSide});
+  const slabMat=new THREE.MeshLambertMaterial({color:0x2a3448,side:THREE.FrontSide});
+  const terrainMat=new THREE.MeshLambertMaterial({color:0x1a2214,side:THREE.FrontSide});
+  const gridMat=new THREE.LineBasicMaterial({color:0x2a3550,transparent:true,opacity:0.5});
+
+  const explodeOffset=_3d.exploded?FH*0.35:0;
+
+  allFloors.forEach((fl,fi)=>{
+    const baseY=fi*(FH+ST)+(fi>0?explodeOffset*fi:0);
+    const group=new THREE.Group();
+    group.userData={floor:fi,label:fl.label};
+
+    // ── Floor slab (terrain polygon or bounding rect) ──
+    if(_3d.showFloors){
+      const poly=fl.poly;
+      if(poly&&poly.length>=3){
+        const shape=new THREE.Shape(poly.map(p=>new THREE.Vector2(p.x,p.y)));
+        const geo=new THREE.ExtrudeGeometry(shape,{depth:ST,bevelEnabled:false});
+        // Rotate: ExtrudeGeometry goes +Z, we need +Y
+        geo.rotateX(-Math.PI/2);
+        const slab=new THREE.Mesh(geo,fi===0?terrainMat:slabMat);
+        slab.position.y=baseY-ST;
+        slab.receiveShadow=true;
+        slab.userData={type:'slab',floor:fi};
+        group.add(slab);_3d.meshes.push(slab);
+
+        // Grid on floor surface
+        if(fi===0){
+          const bb=fl.bb;
+          const gridGeo=new THREE.BufferGeometry();
+          const gridVerts=[];
+          const gs=5;
+          for(let gx=Math.ceil(bb.minX/gs)*gs;gx<=bb.maxX;gx+=gs){
+            gridVerts.push(gx,baseY+0.01,bb.minY, gx,baseY+0.01,bb.maxY);
+          }
+          for(let gz=Math.ceil(bb.minY/gs)*gs;gz<=bb.maxY;gz+=gs){
+            gridVerts.push(bb.minX,baseY+0.01,gz, bb.maxX,baseY+0.01,gz);
+          }
+          gridGeo.setAttribute('position',new THREE.Float32BufferAttribute(gridVerts,3));
+          const grid=new THREE.LineSegments(gridGeo,gridMat);
+          group.add(grid);
+        }
+      }
+    }
+
+    // ── Rooms: walls + floor tile + ceiling ──
+    fl.rooms.forEach(room=>{
+      const rx=room.x,ry=room.y,rw=room.w,rh=room.h;
+      const col=room.color;
+      const roomMat=getRoomMat(col,0.92);
+      const roomMatLight=getRoomMat(col,0.55);
+
+      // Floor tile inside room (slightly above slab)
+      if(_3d.showFloors){
+        const fGeo=new THREE.BoxGeometry(rw-WT*2,0.04,rh-WT*2);
+        const fMesh=new THREE.Mesh(fGeo,roomMatLight);
+        fMesh.position.set(rx+rw/2, baseY+0.03, ry+rh/2);
+        fMesh.receiveShadow=true;
+        fMesh.userData={type:'floor',room:room.label,floor:fi};
+        group.add(fMesh);_3d.meshes.push(fMesh);
+      }
+
+      // ── 4 Perimeter Walls ──
+      if(_3d.showWalls){
+        const wallH=FH-0.04;
+        const walls=[
+          // South wall (front)
+          {x:rx+rw/2,   z:ry+WT/2,    w:rw,        d:WT,   name:'S'},
+          // North wall (back)
+          {x:rx+rw/2,   z:ry+rh-WT/2, w:rw,        d:WT,   name:'N'},
+          // West wall
+          {x:rx+WT/2,   z:ry+rh/2,    w:WT,         d:rh,   name:'W'},
+          // East wall
+          {x:rx+rw-WT/2,z:ry+rh/2,    w:WT,         d:rh,   name:'E'},
+        ];
+        walls.forEach(w=>{
+          // Outer face (coloured per dept)
+          const geo=new THREE.BoxGeometry(w.w,wallH,w.d);
+          const mesh=new THREE.Mesh(geo,w.name==='S'||w.name==='N'?roomMat:wallMat);
+          mesh.position.set(w.x, baseY+wallH/2, w.z);
+          mesh.castShadow=true;mesh.receiveShadow=true;
+          mesh.userData={type:'wall',room:room.label,floor:fi,side:w.name};
+          group.add(mesh);_3d.meshes.push(mesh);
+          // Inner face (lighter)
+          const iGeo=new THREE.BoxGeometry(w.w-0.02,wallH-0.02,w.d-0.02);
+          const iMesh=new THREE.Mesh(iGeo,wallMatInner);
+          iMesh.position.copy(mesh.position);
+          group.add(iMesh);
+        });
+
+        // Thin ceiling slab per room (at top of walls)
+        const cGeo=new THREE.BoxGeometry(rw,0.06,rh);
+        const cMesh=new THREE.Mesh(cGeo,slabMat);
+        cMesh.position.set(rx+rw/2,baseY+wallH+0.03,ry+rh/2);
+        cMesh.castShadow=false;cMesh.receiveShadow=false;
+        cMesh.userData={type:'ceiling',room:room.label,floor:fi};
+        group.add(cMesh);_3d.meshes.push(cMesh);
+      }
+
+      // Room label sprite (billboard text via canvas texture)
+      const labelTex=makeLabelTexture(room.label, col);
+      const labelMat=new THREE.SpriteMaterial({map:labelTex,transparent:true,depthTest:false});
+      const sprite=new THREE.Sprite(labelMat);
+      sprite.position.set(rx+rw/2, baseY+FH*0.55, ry+rh/2);
+      const scale=Math.max(4,Math.min(12,rw*0.7));
+      sprite.scale.set(scale,scale*0.4,1);
+      sprite.userData={type:'label',room:room.label};
+      group.add(sprite);
+    });
+
+    scene.add(group);
+  });
+
+  // ── Terrain boundary wireframe ──
+  if(tClosed&&tPts.length>=3){
+    const pts=tPts;
+    const verts=[];
+    pts.forEach((p,i)=>{
+      const q=pts[(i+1)%pts.length];
+      verts.push(p.x,0.1,p.y, q.x,0.1,q.y);
+    });
+    const bGeo=new THREE.BufferGeometry();
+    bGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+    const bLine=new THREE.LineSegments(bGeo,new THREE.LineBasicMaterial({color:0x3ecf8e,linewidth:2}));
+    scene.add(bLine);
+  }
+
+  // Update 3D legend
+  gl3d_buildLegend();
+  // Position camera
+  gl3d_updateCamera();
+  // Start render loop
+  gl3d_startLoop();
+}
+
+function makeLabelTexture(text,hexColor){
+  const cv=document.createElement('canvas');cv.width=256;cv.height=80;
+  const ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,256,80);
+  const r=parseInt(hexColor.slice(1,3),16),g=parseInt(hexColor.slice(3,5),16),b=parseInt(hexColor.slice(5,7),16);
+  ctx.fillStyle=`rgba(${r},${g},${b},0.8)`;
+  roundRectCV(ctx,4,4,248,72,10);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.92)';
+  ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  // Truncate
+  let label=text;
+  while(ctx.measureText(label).width>230&&label.length>4)label=label.slice(0,-2)+'…';
+  ctx.fillText(label,128,42);
+  const tex=new THREE.CanvasTexture(cv);
+  return tex;
+}
+function roundRectCV(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();}
+
+function gl3d_buildLegend(){
+  const cats=[{l:'Paredes externas',c:'#d0d8e8'},{l:'Piso',c:'#2a3448'},{l:'Teto',c:'#1e2535'}];
+  const el=document.getElementById('gl-legend');
+  el.innerHTML=cats.map(c=>`<div style="display:flex;align-items:center;gap:5px;font-size:10px;color:rgba(255,255,255,0.5);"><div style="width:10px;height:10px;background:${c.c};border-radius:2px;flex-shrink:0;"></div>${c.l}</div>`).join('');
+}
+
+function gl3d_updateCamera(){
+  const r=_3d.camR,theta=_3d.camTheta,phi=_3d.camPhi;
+  const t=_3d.camTarget;
+  _3d.cam.position.set(
+    t.x+r*Math.sin(phi)*Math.sin(theta),
+    t.y+r*Math.cos(phi),
+    t.z+r*Math.sin(phi)*Math.cos(theta)
+  );
+  _3d.cam.lookAt(t.x,t.y,t.z);
+}
+
+let _animId=null;
+function gl3d_startLoop(){
+  if(_animId)cancelAnimationFrame(_animId);
+  function loop(){
+    _animId=requestAnimationFrame(loop);
+    if(_3d.renderer&&_3d.scene&&_3d.cam)_3d.renderer.render(_3d.scene,_3d.cam);
+  }
+  loop();
+}
+function gl3d_stopLoop(){if(_animId){cancelAnimationFrame(_animId);_animId=null;}}
+
+// ── Controls ──
+function gl3d_resetCamera(){
+  _3d.camTheta=0.7;_3d.camPhi=0.85;_3d.camR=120;
+  if(plan){
+    let cx=0,cy=0,n=0;
+    plan.floors.forEach(fl=>fl.rooms.forEach(r=>{cx+=r.x+r.w/2;cy+=r.y+r.h/2;n++;}));
+    if(n>0){_3d.camTarget={x:cx/n,y:plan.floors.length*_3d.floorH*0.4,z:cy/n};}
+  }
+  gl3d_updateCamera();
+}
+
+function gl3d_toggleWireframe(){
+  _3d.wireframe=!_3d.wireframe;
+  document.getElementById('gl-wire-btn').classList.toggle('on',_3d.wireframe);
+  _3d.meshes.forEach(m=>{if(m.material&&m.material.wireframe!==undefined)m.material.wireframe=_3d.wireframe;});
+}
+function gl3d_toggleFloor(){
+  _3d.showFloors=!_3d.showFloors;
+  document.getElementById('gl-floor-btn').classList.toggle('on',_3d.showFloors);
+  if(plan)gl3d_build();
+}
+function gl3d_toggleWalls(){
+  _3d.showWalls=!_3d.showWalls;
+  document.getElementById('gl-wall-btn').classList.toggle('on',_3d.showWalls);
+  if(plan)gl3d_build();
+}
+function gl3d_explode(){
+  _3d.exploded=!_3d.exploded;
+  document.getElementById('gl-explode-btn').classList.toggle('on',_3d.exploded);
+  if(plan)gl3d_build();
+}
+
+// ── Mouse / touch orbit ──
+(function setupOrbit(){
+  const cv=document.getElementById('gl-canvas');
+  cv.addEventListener('mousedown',e=>{_3d.drag=true;_3d.lastMouse={x:e.clientX,y:e.clientY};_3d.shift=e.shiftKey;});
+  cv.addEventListener('mouseup',()=>_3d.drag=false);
+  cv.addEventListener('mouseleave',()=>_3d.drag=false);
+  cv.addEventListener('mousemove',e=>{
+    if(!_3d.drag)return;
+    const dx=e.clientX-_3d.lastMouse.x,dy=e.clientY-_3d.lastMouse.y;
+    _3d.lastMouse={x:e.clientX,y:e.clientY};
+    if(e.shiftKey){
+      // Pan: move target in world XZ
+      const speed=_3d.camR*0.001;
+      const theta=_3d.camTheta;
+      _3d.camTarget.x-=(dx*Math.cos(theta)+dy*Math.sin(theta)*0.3)*speed*10;
+      _3d.camTarget.z-=(-dx*Math.sin(theta)+dy*Math.cos(theta)*0.3)*speed*10;
+    } else {
+      _3d.camTheta+=dx*0.007;
+      _3d.camPhi=Math.max(0.1,Math.min(Math.PI*0.48,_3d.camPhi-dy*0.006));
+    }
+    gl3d_updateCamera();
+  });
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    _3d.camR=Math.max(10,Math.min(500,_3d.camR*(1+e.deltaY*0.001)));
+    gl3d_updateCamera();
+  },{passive:false});
+  // Touch support
+  let lastTouchDist=null;
+  cv.addEventListener('touchstart',e=>{
+    if(e.touches.length===1){_3d.drag=true;_3d.lastMouse={x:e.touches[0].clientX,y:e.touches[0].clientY};}
+    if(e.touches.length===2){lastTouchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}
+  });
+  cv.addEventListener('touchend',()=>{_3d.drag=false;lastTouchDist=null;});
+  cv.addEventListener('touchmove',e=>{
+    e.preventDefault();
+    if(e.touches.length===1&&_3d.drag){
+      const dx=e.touches[0].clientX-_3d.lastMouse.x,dy=e.touches[0].clientY-_3d.lastMouse.y;
+      _3d.lastMouse={x:e.touches[0].clientX,y:e.touches[0].clientY};
+      _3d.camTheta+=dx*0.007;
+      _3d.camPhi=Math.max(0.1,Math.min(Math.PI*0.48,_3d.camPhi-dy*0.006));
+      gl3d_updateCamera();
+    }
+    if(e.touches.length===2&&lastTouchDist!==null){
+      const dist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      _3d.camR=Math.max(10,Math.min(500,_3d.camR*(lastTouchDist/dist)));
+      lastTouchDist=dist;gl3d_updateCamera();
+    }
+  },{passive:false});
+})();
+
+// Resize handler for WebGL
+window.addEventListener('resize',()=>{
+  if(curView==='3d'&&_3d.renderer){
+    const wrap=document.getElementById('gl-wrap');
+    const W=wrap.clientWidth||800,H=wrap.clientHeight||500;
+    _3d.renderer.setSize(W,H,false);
+    if(_3d.cam){_3d.cam.aspect=W/H;_3d.cam.updateProjectionMatrix();}
+  }
+});
 
 function rFlow(ctx,fl,W,H){
   ctx.clearRect(0,0,W,H);
@@ -902,12 +1310,377 @@ function drawSB(ctx,x,y,tf){
 }
 function exportPNG(){const canvas=document.getElementById('pc');const a=document.createElement('a');a.download='planta_'+plan.floors[curFloor].label+'.png';a.href=canvas.toDataURL('image/png');a.click();}
 
+/* ══════════════════════════════════════════════════════════════════
+   IFC 2x3 GENERATOR  — reescrito com geometria correta
+   
+   Princípio fundamental:
+   • Toda geometria é em coordenadas LOCAIS (origin 0,0,0)
+   • IFCLOCALPLACEMENT carrega a posição global do elemento
+   • IfcExtrudedAreaSolid SEMPRE começa em (0,0,0) com direção (0,0,1)
+   • Cores via IfcStyledItem + IfcSurfaceStyle (visível em todos viewers)
+   
+   Elementos gerados:
+   IfcProject → IfcSite → IfcBuilding → IfcBuildingStorey[]
+     IfcWall (4 paredes por ambiente, com espessura real)
+     IfcSlab (laje de piso por pavimento)
+     IfcSlab (laje de teto por pavimento)
+     IfcSpace (volume do ambiente — para análise espacial)
+══════════════════════════════════════════════════════════════════ */
+
+function showIfcModal(){
+  if(!plan){alert('Gere a planta primeiro.');return;}
+  updateIfcPreview();
+  document.getElementById('ifc-modal').style.display='flex';
+}
+function closeIfcModal(){
+  document.getElementById('ifc-modal').style.display='none';
+  document.getElementById('ifc-progress').style.display='none';
+  document.getElementById('ifc-bar').style.width='0%';
+}
+function updateIfcPreview(){
+  if(!plan)return;
+  const nF=plan.floors.length;
+  const totalRooms=plan.floors.reduce((s,f)=>s+f.rooms.length,0);
+  const totalWalls=totalRooms*4;
+  document.getElementById('ifc-preview').innerHTML=
+    `<strong style="color:var(--t0)">Modelo a exportar:</strong><br>`+
+    `${nF} pavimento(s) · ${totalRooms} ambientes · `+
+    `${totalWalls} paredes · ${nF*2} lajes (piso+teto)`+
+    (tClosed&&tPts.length>=3?` · 1 IfcSite com poligonal`:'');
+}
+function setIfcProgress(pct,msg){
+  document.getElementById('ifc-bar').style.width=pct+'%';
+  document.getElementById('ifc-msg').textContent=msg;
+}
+
+function runIfcExport(){
+  const floorH  = parseFloat(document.getElementById('ifc-height').value)||3.0;
+  const slabT   = parseFloat(document.getElementById('ifc-slab').value)||0.25;
+  const wallT   = parseFloat(document.getElementById('ifc-wall').value)||0.20;
+  const scope   = document.getElementById('ifc-include').value;
+  const doSpaces= document.getElementById('ifc-spaces').checked;
+  const doSlabs = document.getElementById('ifc-slabs').checked;
+  const doWalls = document.getElementById('ifc-walls').checked;
+  const doSite  = document.getElementById('ifc-site').checked;
+
+  document.getElementById('ifc-progress').style.display='flex';
+  setIfcProgress(5,'Inicializando…');
+
+  setTimeout(()=>{
+    try{
+      const ifc=buildIFC({floorH,slabT,wallT,scope,doSpaces,doSlabs,doWalls,doSite});
+      setIfcProgress(95,'Preparando download…');
+      setTimeout(()=>{
+        const blob=new Blob([ifc],{type:'application/x-step'});
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download='hospital_planner.ifc';
+        a.click();
+        setIfcProgress(100,'Concluído!');
+        setTimeout(closeIfcModal,1500);
+      },80);
+    }catch(e){
+      setIfcProgress(0,'Erro: '+e.message);
+      console.error(e);
+    }
+  },60);
+}
+
+function buildIFC({floorH,slabT,wallT,scope,doSpaces,doSlabs,doWalls,doSite}){
+  /* ── entity registry ── */
+  let _eid=1;
+  const E=[];                          // output lines
+  const w=(s)=>{ E.push(s); };        // write raw line
+  const e=(def)=>{ const id=_eid++; E.push(`#${id}=${def};`); return id; };
+  const f=(v)=>parseFloat(v).toFixed(6); // format number
+  const q=(s)=>`'${String(s).replace(/'/g,"''")}'`;  // quoted string
+
+  /* ── GUID: 22-char IFC base64 ── */
+  const B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+  const guid=()=>Array.from({length:22},()=>B64[Math.random()*64|0]).join('');
+
+  /* ── primitive builders ── */
+  // 2D point
+  const pt2=(x,y)=>e(`IFCCARTESIANPOINT((${f(x)},${f(y)}))`);
+  // 3D point
+  const pt3=(x,y,z)=>e(`IFCCARTESIANPOINT((${f(x)},${f(y)},${f(z)}))`);
+  // Direction
+  const dir3=(x,y,z)=>e(`IFCDIRECTION((${f(x)},${f(y)},${f(z)}))`);
+
+  /* Axis2Placement3D at (x,y,z) with Z=up, X=east */
+  function ax3(x,y,z){
+    const o=pt3(x,y,z), dz=dir3(0,0,1), dx=dir3(1,0,0);
+    return e(`IFCAXIS2PLACEMENT3D(#${o},#${dz},#${dx})`);
+  }
+  /* LocalPlacement: parent=$ means world origin */
+  function lp(parentPlacId, axisId){
+    return e(`IFCLOCALPLACEMENT(${parentPlacId?'#'+parentPlacId:'$'},#${axisId})`);
+  }
+
+  /* Rectangle profile in LOCAL coords (0,0)→(w,h), closed polyline */
+  function rectProfile(w2,h2){
+    const p1=pt2(0,0),p2=pt2(w2,0),p3=pt2(w2,h2),p4=pt2(0,h2),p5=pt2(0,0);
+    const pl=e(`IFCPOLYLINE((#${p1},#${p2},#${p3},#${p4},#${p5}))`);
+    return e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#${pl})`);
+  }
+
+  /* Polygon profile from array of {x,y} — local coords */
+  function polyProfile(pts){
+    const ids=pts.map(p=>pt2(p.x,p.y));
+    ids.push(pt2(pts[0].x,pts[0].y)); // close
+    const pl=e(`IFCPOLYLINE((${ids.map(i=>'#'+i).join(',')}))`);
+    return e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#${pl})`);
+  }
+
+  /* Extruded solid: profile extruded along +Z by depth, placement at world (px,py,pz) */
+  function extrudedSolid(profileId, depth, px, py, pz){
+    const axId=ax3(px,py,pz);
+    const extDir=dir3(0,0,1);
+    return e(`IFCEXTRUDEDAREASOLID(#${profileId},#${axId},#${extDir},${f(depth)})`);
+  }
+
+  /* Shape representation wrapping one solid */
+  function shapeRep(solidId, geomSubCtxId){
+    const rep=e(`IFCSHAPEREPRESENTATION(#${geomSubCtxId},${q('Body')},${q('SweptSolid')},(#${solidId}))`);
+    return e(`IFCPRODUCTDEFINITIONSHAPE($,$,(#${rep}))`);
+  }
+
+  /* Surface style (colour for visualisation) */
+  const styleCache={};
+  function surfStyle(r2,g2,b2){
+    const key=`${r2},${g2},${b2}`;
+    if(styleCache[key])return styleCache[key];
+    const col=e(`IFCCOLOURRGB($,${f(r2)},${f(g2)},${f(b2)})`);
+    const ss=e(`IFCSURFACESTYLERENDERING(#${col},0.,$,$,$,$,$,.FLAT.)`);
+    const sst=e(`IFCSURFACESTYLE($,.BOTH.,(#${ss}))`);
+    styleCache[key]=sst;
+    return sst;
+  }
+  function hexToRGB(hex){
+    return{r:parseInt(hex.slice(1,3),16)/255,
+           g:parseInt(hex.slice(3,5),16)/255,
+           b:parseInt(hex.slice(5,7),16)/255};
+  }
+  /* Styled item: assign surface style to a representation item (solid) */
+  function styledItem(solidId, styleId){
+    const psa=e(`IFCPRESENTATIONSTYLEASSIGNMENT((#${styleId}))`);
+    e(`IFCSTYLEDITEM(#${solidId},(#${psa}),$)`);
+  }
+
+  /* ── HEADER ── */
+  w('ISO-10303-21;');
+  w('HEADER;');
+  w(`FILE_DESCRIPTION(('Hospital Planner IFC2x3 Export - Geometria Completa'),'2;1');`);
+  w(`FILE_NAME('hospital_planner.ifc','${new Date().toISOString()}',('Hospital Planner AI'),(''),`+
+    `'IFC2x3','Hospital Planner AI v2','');`);
+  w(`FILE_SCHEMA(('IFC2X3'));`);
+  w('ENDSEC;');
+  w('DATA;');
+
+  /* ── OWNERSHIP ── */
+  const person =e(`IFCPERSON($,${q('Hospital Planner')},${q('AI')},$,$,$,$,$)`);
+  const org    =e(`IFCORGANIZATION($,${q('Hospital Planner AI')},$,$,$)`);
+  const pao    =e(`IFCPERSONANDORGANIZATION(#${person},#${org},$)`);
+  const app    =e(`IFCAPPLICATION(#${org},${q('2.0')},${q('Hospital Planner AI')},${q('HPA2')})`);
+  const OH     =e(`IFCOWNERHISTORY(#${pao},#${app},$,.ADDED.,$,$,$,${Math.floor(Date.now()/1000)})`);
+
+  /* ── UNITS (metres) ── */
+  const uLen  =e(`IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)`);
+  const uArea =e(`IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)`);
+  const uVol  =e(`IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)`);
+  const uAngle=e(`IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)`);
+  const UA    =e(`IFCUNITASSIGNMENT((#${uLen},#${uArea},#${uVol},#${uAngle}))`);
+
+  /* ── GEOMETRIC CONTEXT ── */
+  const wcsAx =ax3(0,0,0);
+  const GC    =e(`IFCGEOMETRICREPRESENTATIONCONTEXT($,${q('Model')},3,1.0E-5,#${wcsAx},$)`);
+  const GSC   =e(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT(${q('Body')},${q('Model')},*,*,*,*,#${GC},$,.MODEL_VIEW.,$)`);
+
+  /* ── PROJECT ── */
+  const projAx=ax3(0,0,0);
+  const projPl=lp(null, projAx);
+  const PROJECT=e(`IFCPROJECT(${q(guid())},#${OH},${q('Hospital Gerado')},${q('Hospital Planner AI')},$,$,$,(#${GC}),#${UA})`);
+
+  /* ── SITE ── */
+  const siteAx=ax3(0,0,0);
+  const sitePl=lp(null, siteAx);
+  const SITE  =e(`IFCSITE(${q(guid())},#${OH},${q('Terreno')},$,$,#${sitePl},$,.ELEMENT.,$,$,$,(0,0,0,0),(0,0,0,0),0.)`);
+
+  /* Optional: IfcSlab for terrain surface */
+  if(doSite&&tClosed&&tPts.length>=3){
+    setIfcProgress(12,'Gerando geometria do terreno…');
+    // Translate poly to local coords (relative to its own centroid)
+    const cx=tPts.reduce((s,p)=>s+p.x,0)/tPts.length;
+    const cy=tPts.reduce((s,p)=>s+p.y,0)/tPts.length;
+    const localPts=tPts.map(p=>({x:p.x-cx,y:p.y-cy}));
+    const tProf=polyProfile(localPts);
+    const tSolid=extrudedSolid(tProf, 0.1, 0, 0, 0);
+    const tStyleId=surfStyle(0.13,0.20,0.09);
+    styledItem(tSolid, tStyleId);
+    const tShape=shapeRep(tSolid, GSC);
+    const tAx=ax3(cx,cy,0); const tPl=lp(null,tAx);
+    const TERRAIN=e(`IFCSLAB(${q(guid())},#${OH},${q('Terreno')},$,$,#${tPl},#${tShape},$,.FLOOR.)`);
+    e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${q(guid())},#${OH},${q('Site_Terrain')},$,(#${TERRAIN}),#${SITE})`);
+  }
+
+  /* ── BUILDING ── */
+  const bldgAx=ax3(0,0,0);
+  const bldgPl=lp(null, bldgAx);
+  const BUILDING=e(`IFCBUILDING(${q(guid())},#${OH},${q('Hospital')},$,$,#${bldgPl},$,.ELEMENT.,$,$,$)`);
+
+  /* ── AGGREGATE RELATIONSHIPS ── */
+  e(`IFCRELAGGREGATES(${q(guid())},#${OH},${q('Project_Site')},$,#${PROJECT},(#${SITE}))`);
+  e(`IFCRELAGGREGATES(${q(guid())},#${OH},${q('Site_Building')},$,#${SITE},(#${BUILDING}))`);
+
+  /* ── FLOORS ── */
+  const floorsToExport = scope==='current' ? [plan.floors[curFloor]] : plan.floors;
+  const STOREYS=[];
+
+  floorsToExport.forEach((fl,fi)=>{
+    setIfcProgress(15+Math.round(fi/floorsToExport.length*75), `Gerando ${fl.label}…`);
+
+    const elev = fi*(floorH+slabT);
+
+    /* Storey placement: at elevation */
+    const stAx=ax3(0,0,elev);
+    const stPl=lp(null, stAx);
+    const STOREY=e(`IFCBUILDINGSTOREY(${q(guid())},#${OH},${q(fl.label)},$,#${stPl},$,.ELEMENT.,$,${f(elev)})`);
+    STOREYS.push(STOREY);
+
+    const containedInStorey=[];  // all physical elements in this storey
+
+    /* ── STRUCTURAL FLOOR SLAB — one per room footprint ── */
+    /* The terrain polygon is only used for IfcSite geometry (see above).
+       Here each room gets its own floor slab and ceiling slab exactly
+       matching its rectangular footprint, placed at the correct elevation. */
+    if(doSlabs){
+      fl.rooms.forEach(room=>{
+        const {r:cr,g:cg,b:cb}=hexToRGB(room.color);
+        const rName=room.label.replace(/'/g,'');
+
+        // Structural floor slab — full room footprint, at storey base elevation
+        const fsProf=rectProfile(room.w, room.h);
+        const fsSolid=extrudedSolid(fsProf, slabT, 0, 0, 0);
+        const fsStyle=surfStyle(Math.max(0,cr-0.15), Math.max(0,cg-0.15), Math.max(0,cb-0.15));
+        styledItem(fsSolid, fsStyle);
+        const fsShape=shapeRep(fsSolid, GSC);
+        const fsAx=ax3(room.x, room.y, elev);
+        const fsPl=lp(null, fsAx);
+        const FSLAB=e(`IFCSLAB(${q(guid())},#${OH},${q('Piso Estrutural '+rName)},$,$,#${fsPl},#${fsShape},$,.FLOOR.)`);
+        containedInStorey.push(FSLAB);
+
+        // Ceiling slab — same footprint, at top of storey
+        const csProf=rectProfile(room.w, room.h);
+        const csSolid=extrudedSolid(csProf, slabT, 0, 0, 0);
+        const csStyle=surfStyle(
+          Math.min(1,cr*0.4+0.25), Math.min(1,cg*0.4+0.25), Math.min(1,cb*0.4+0.25));
+        styledItem(csSolid, csStyle);
+        const csShape=shapeRep(csSolid, GSC);
+        const csAx=ax3(room.x, room.y, elev+floorH);
+        const csPl=lp(null, csAx);
+        const CSLAB=e(`IFCSLAB(${q(guid())},#${OH},${q('Teto '+rName)},$,$,#${csPl},#${csShape},$,.ROOF.)`);
+        containedInStorey.push(CSLAB);
+      });
+    }
+
+    /* ── ROOMS ── */
+    fl.rooms.forEach(room=>{
+      const {r:cr,g:cg,b:cb}=hexToRGB(room.color);
+      const roomName=room.label.replace(/'/g,'');
+
+      /* ── 4 WALLS ── each wall geometry in LOCAL coords */
+      if(doWalls){
+        /* Wall definitions: [localOriginX, localOriginY, wallW, wallD, globalX, globalY]
+           We use a box profile (rect) extruded upward.
+           The IFCLOCALPLACEMENT places the wall at its world corner.
+           The solid starts at (0,0,0) and goes to (width, depth, height). */
+        const wallH = floorH;
+        const wallDefs=[
+          // South wall: runs along X, at Y=room.y
+          { px:room.x,          py:room.y,          w:room.w, d:wallT  },
+          // North wall: runs along X, at Y=room.y+room.h-wallT
+          { px:room.x,          py:room.y+room.h-wallT, w:room.w, d:wallT  },
+          // West wall: runs along Y, at X=room.x
+          { px:room.x,          py:room.y,          w:wallT,  d:room.h },
+          // East wall: runs along Y, at X=room.x+room.w-wallT
+          { px:room.x+room.w-wallT, py:room.y,      w:wallT,  d:room.h },
+        ];
+        wallDefs.forEach((wd,wi)=>{
+          // Profile in local (0,0)→(w,d)
+          const wProf = rectProfile(wd.w, wd.d);
+          // Solid: local origin (0,0,0), extruded by wallH
+          const wSolid= extrudedSolid(wProf, wallH, 0, 0, 0);
+          // Style: slightly lighter than room colour for walls
+          const wStyle= surfStyle(Math.min(1,cr+0.15), Math.min(1,cg+0.15), Math.min(1,cb+0.15));
+          styledItem(wSolid, wStyle);
+          const wShape= shapeRep(wSolid, GSC);
+          // Placement: wall corner in world space at storey elevation
+          const wAx = ax3(wd.px, wd.py, elev+slabT);
+          const wPl = lp(null, wAx);
+          const names=['Wall_S','Wall_N','Wall_W','Wall_E'];
+          const WALL=e(`IFCWALLSTANDARDCASE(${q(guid())},#${OH},${q(names[wi]+' '+roomName)},$,$,#${wPl},#${wShape},$)`);
+          containedInStorey.push(WALL);
+        });
+      }
+
+      /* ── SPACE (volume) ── */
+      if(doSpaces){
+        const spProf=rectProfile(room.w, room.h);
+        const spSolid=extrudedSolid(spProf, floorH, 0, 0, 0);
+        const spStyle=surfStyle(cr*0.5, cg*0.5, cb*0.5);
+        styledItem(spSolid, spStyle);
+        const spShape=shapeRep(spSolid, GSC);
+        const spAx=ax3(room.x, room.y, elev+slabT);
+        const spPl=lp(null, spAx);
+        const SPACE=e(`IFCSPACE(${q(guid())},#${OH},${q(roomName)},${q(room.cat+' — '+room.area+'m²')},$,#${spPl},#${spShape},.ELEMENT.,.INTERNAL.,$)`);
+
+        /* Pset_SpaceCommon */
+        const pA=e(`IFCPROPERTYSINGLEVALUE(${q('GrossFloorArea')},$,IFCAREAMEASURE(${f(room.area)}),$)`);
+        const pW=e(`IFCPROPERTYSINGLEVALUE(${q('Width')},$,IFCLENGTHMEASURE(${f(room.w)}),$)`);
+        const pD=e(`IFCPROPERTYSINGLEVALUE(${q('Depth')},$,IFCLENGTHMEASURE(${f(room.h)}),$)`);
+        const pC=e(`IFCPROPERTYSINGLEVALUE(${q('DepartmentCategory')},$,IFCLABEL(${q(room.cat)}),$)`);
+        const pH=e(`IFCPROPERTYSINGLEVALUE(${q('NetHeight')},$,IFCLENGTHMEASURE(${f(floorH)}),$)`);
+        const PSET=e(`IFCPROPERTYSET(${q(guid())},#${OH},${q('Pset_SpaceCommon')},$,(#${pA},#${pW},#${pD},#${pC},#${pH}))`);
+        e(`IFCRELDEFINESBYPROPERTIES(${q(guid())},#${OH},$,$,(#${SPACE}),#${PSET})`);
+
+        containedInStorey.push(SPACE);
+      }
+    });
+
+    /* Relate all elements to storey */
+    if(containedInStorey.length>0){
+      // Batch into groups of 100 to avoid overly long lines
+      for(let i=0;i<containedInStorey.length;i+=100){
+        const chunk=containedInStorey.slice(i,i+100);
+        e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${q(guid())},#${OH},${q('Storey_Elements_'+fi)},$,(${chunk.map(id=>'#'+id).join(',')}),#${STOREY})`);
+      }
+    }
+  });
+
+  /* Building contains all storeys */
+  e(`IFCRELAGGREGATES(${q(guid())},#${OH},${q('Building_Storeys')},$,#${BUILDING},(${STOREYS.map(id=>'#'+id).join(',')}))`);
+
+  setIfcProgress(93,'Montando arquivo STEP…');
+
+  w('ENDSEC;');
+  w('END-ISO-10303-21;');
+  return E.join('\n');
+}
+
 /* nav */
 function nav(t){
   ['terreno','req','cfg','normas'].forEach(id=>{document.getElementById('pn-'+id).style.display=id===t?'flex':'none';});
   document.querySelectorAll('.ntab').forEach((el,i)=>el.classList.toggle('on',['terreno','req','cfg','normas'][i]===t));
-  if(t==='terreno'){document.getElementById('tv').style.display='flex';document.getElementById('pv').style.display='none';setTimeout(resizeTC,10);}
-  else if(plan){document.getElementById('tv').style.display='none';document.getElementById('pv').style.display='flex';}
+  if(t==='terreno'){
+    gl3d_stopLoop();
+    document.getElementById('tv').style.display='flex';
+    document.getElementById('pv').style.display='none';
+    setTimeout(resizeTC,10);
+  } else if(plan){
+    document.getElementById('tv').style.display='none';
+    document.getElementById('pv').style.display='flex';
+    if(curView==='3d') setTimeout(gl3d_build,30);
+  }
 }
 
 window.addEventListener('resize',()=>{
@@ -916,6 +1689,8 @@ window.addEventListener('resize',()=>{
 });
 nav('terreno');
 setTimeout(resizeTC,100);
+// Pre-load Three.js in background
+gl3d_init();
 </script>
 </body>
 </html>
